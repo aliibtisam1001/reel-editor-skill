@@ -2,7 +2,7 @@
 
 Pick an [open starter issue](https://github.com/aliibtisam1001/reel-editor-skill/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22)
 and comment there to coordinate work. Check the issue's current status before
-starting. The five new tasks (#7-#11) are labeled `good first issue` and
+starting. The latest open tasks (#7-#10) are labeled `good first issue` and
 `help wanted`, with `documentation` or `enhancement` labels for their scope.
 
 For a different idea, search
@@ -97,28 +97,15 @@ Acceptance criteria:
 Keep the example synthetic and inline. The current optional ASR workflow stays
 unchanged; do not commit real transcripts, recordings, or generated work.
 
-### [#11 - Add actionable next steps to doctor output](https://github.com/aliibtisam1001/reel-editor-skill/issues/11)
-
-Scope: diagnostic hints and focused tests in the portable Python helper.
-
-Acceptance criteria:
-
-- Add an additive JSON field such as `next_steps` for missing/unsupported Node.js, missing FFmpeg/FFprobe, a missing pinned CLI, and an incomplete skill bundle.
-- Preserve current JSON fields, the meaning of `ok`, exit codes, pinned version, and setup behavior.
-- Keep suggested commands portable, including installed paths with spaces.
-- Keep doctor a check: no automatic installs, downloads, settings changes, browser launches, or speech-model probes.
-- Test ready and incomplete setups using mocks, document the field, and run the regression suite and archive builder.
-
-The existing note that browsers and optional speech models are checked when used
-must remain accurate.
-
 ## Completed starter tasks
 
 | Issue | Delivered contribution | Merged PR |
 | --- | --- | --- |
 | [#3 - Tested macOS setup](https://github.com/aliibtisam1001/reel-editor-skill/issues/3) | [macOS guide](MACOS.md), with GitHub-hosted CLI-only test evidence and its limits | [#6](https://github.com/aliibtisam1001/reel-editor-skill/pull/6) |
 | [#4 - Demo walkthrough](https://github.com/aliibtisam1001/reel-editor-skill/issues/4) | [Bundled silent-sample walkthrough](DEMO_WALKTHROUGH.md) | [#5](https://github.com/aliibtisam1001/reel-editor-skill/pull/5) |
+| [#11 - Actionable doctor hints](https://github.com/aliibtisam1001/reel-editor-skill/issues/11) | Additive `next_steps` setup hints in the current source, documentation, and focused regression tests | [#12](https://github.com/aliibtisam1001/reel-editor-skill/pull/12) |
 
-Both completed contributions were submitted by
-[ShashankS1011](https://github.com/ShashankS1011). Follow issue links for the latest
-status and discussion.
+The macOS guide and demo walkthrough were submitted by
+[ShashankS1011](https://github.com/ShashankS1011). The doctor enhancement was
+submitted by [maxlongartist](https://github.com/maxlongartist). Follow issue links
+for the latest status and discussion.

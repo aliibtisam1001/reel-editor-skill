@@ -32,7 +32,7 @@ The tests use Python's standard library. One audio regression test uses FFmpeg
 and FFprobe and is skipped when they are unavailable. GitHub Actions tests Linux
 and Windows on Python 3.10 and 3.12; both operating systems install FFmpeg and
 verify FFmpeg/FFprobe before running the suite. Have both tools on PATH locally
-to run all ten current tests without skips.
+to run the full regression suite without skips.
 
 For changes to compositions, CSS, motion, or resource copying, generate a NEW
 sample work directory, run the full check, inspect the contact sheets, and render
