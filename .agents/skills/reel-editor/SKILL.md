@@ -50,6 +50,9 @@ python "<skill_dir>/scripts/reel.py" doctor
 python "<skill_dir>/scripts/reel.py" setup
 ```
 
+`doctor` includes a `next_steps` list with setup hints for missing or
+unsupported prerequisites; it is empty when `ok` is true.
+
 Run setup only if the pinned Hyperframes CLI is missing. It installs npm
 dependencies locally inside this skill, without changing global agent settings.
 First browser use and optional speech models may require downloads. Use the

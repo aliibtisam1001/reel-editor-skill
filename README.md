@@ -52,8 +52,11 @@ python .agents/skills/reel-editor/scripts/reel.py doctor
 If you downloaded the repository as a ZIP, extract it, open a terminal inside
 the extracted repository folder, and run the last two commands.
 
-Check that `doctor` reports `"ok": true`. Then open this folder in your coding
-agent and give it this prompt, replacing the video path:
+Check that `doctor` reports `"ok": true`. `doctor` also includes a `next_steps`
+list with setup hints for missing or unsupported Node.js, FFmpeg, FFprobe, the
+pinned HyperFrames CLI, or an incomplete skill bundle; the list is empty when
+`ok` is true. Then open this folder in your coding agent and give it this prompt,
+replacing the video path:
 
 ```text
 Read .agents/skills/reel-editor/SKILL.md and use it to edit my video:

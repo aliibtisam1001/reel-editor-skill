@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -24,6 +25,80 @@ package_spec.loader.exec_module(package_skill)
 
 
 class PortableSkillTests(unittest.TestCase):
+    def doctor(self, *, present=("node", "ffmpeg", "ffprobe"), node_version="v22.19.0",
+               cli="/opt/hyperframes/bin/hyperframes.mjs", bundle_error=None):
+        tools = {name: f"/usr/bin/{name}" if name in present else None
+                 for name in ("node", "ffmpeg", "ffprobe")}
+
+        def validate():
+            if bundle_error:
+                raise FileNotFoundError(bundle_error)
+
+        def find_cli():
+            if cli is None:
+                raise FileNotFoundError("Hyperframes not found")
+            return cli
+
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patch.object(reel.shutil, "which", side_effect=lambda name: tools.get(name)))
+            if tools["node"]:
+                stack.enter_context(patch.object(
+                    reel, "run_cmd", return_value=SimpleNamespace(stdout=node_version + "\n")
+                ))
+            stack.enter_context(patch.object(reel, "validate_bundle", side_effect=validate))
+            stack.enter_context(patch.object(reel, "find_hyperframes_mjs", side_effect=find_cli))
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                code = reel.cmd_doctor()
+        return code, json.loads(output.getvalue())
+
+    def test_doctor_reports_no_next_steps_when_ready(self):
+        code, report = self.doctor()
+        self.assertEqual(code, 0)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["next_steps"], [])
+
+    def test_doctor_next_steps_quote_an_installed_path_with_spaces(self):
+        with tempfile.TemporaryDirectory() as temp:
+            script = Path(temp) / "Skill Dir/scripts/reel.py"
+            with patch.object(reel, "__file__", str(script)):
+                code, report = self.doctor(present=("ffmpeg", "ffprobe"))
+            self.assertEqual(code, 1)
+            self.assertFalse(report["ok"])
+            self.assertEqual(len(report["next_steps"]), 1)
+            self.assertIn("Node.js 22.19", report["next_steps"][0])
+            self.assertIn(f'python "{script}" setup', report["next_steps"][0])
+
+    def test_doctor_next_steps_for_unsupported_node(self):
+        code, report = self.doctor(node_version="v20.18.0")
+        self.assertEqual(code, 1)
+        self.assertFalse(report["node_supported"])
+        self.assertTrue(any("Upgrade Node.js to 22.19 or newer" in step and "v20.18.0" in step
+                            for step in report["next_steps"]))
+        self.assertTrue(any('" doctor' in step for step in report["next_steps"]))
+
+    def test_doctor_next_steps_for_missing_ffmpeg_and_ffprobe(self):
+        code, report = self.doctor(present=("node",))
+        self.assertEqual(code, 1)
+        steps = "\n".join(report["next_steps"])
+        self.assertIn("Install ffmpeg and add it to PATH", steps)
+        self.assertIn("Install ffprobe and add it to PATH", steps)
+        self.assertNotIn("Node.js", steps)
+
+    def test_doctor_next_steps_for_missing_hyperframes_cli(self):
+        code, report = self.doctor(cli=None)
+        self.assertEqual(code, 1)
+        self.assertIsNone(report["hyperframes"])
+        self.assertTrue(any("pinned HyperFrames CLI" in step and '" setup' in step
+                            for step in report["next_steps"]))
+
+    def test_doctor_next_steps_for_incomplete_bundle(self):
+        code, report = self.doctor(bundle_error="Incomplete skill bundle: missing.png")
+        self.assertEqual(code, 1)
+        self.assertEqual(report["bundle_error"], "Incomplete skill bundle: missing.png")
+        self.assertTrue(any("Restore the missing skill files" in step and '" doctor' in step
+                            for step in report["next_steps"]))
+
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg/FFprobe not installed")
     def test_mono_audio_stays_near_target_when_prepared_as_stereo(self):
         with tempfile.TemporaryDirectory() as temp:

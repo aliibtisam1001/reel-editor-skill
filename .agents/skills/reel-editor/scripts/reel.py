@@ -77,9 +77,35 @@ def cmd_doctor():
     except FileNotFoundError:
         cli = None
     ok = bool(all(tools.values()) and node_ok and cli and not bundle_error)
+    script = os.path.abspath(__file__)
+    setup_hint = f'python "{script}" setup'
+    doctor_hint = f'python "{script}" doctor'
+    next_steps = []
+    if not tools["node"]:
+        next_steps.append(
+            "Install Node.js 22.19 or newer with npm, reopen the terminal, then run: "
+            + setup_hint
+        )
+    elif not node_ok:
+        next_steps.append(
+            f"Upgrade Node.js to 22.19 or newer (found {node_version or 'unknown version'}), "
+            "reopen the terminal, then run: " + doctor_hint
+        )
+    for tool in ("ffmpeg", "ffprobe"):
+        if not tools[tool]:
+            next_steps.append(
+                f"Install {tool} and add it to PATH, then rerun: " + doctor_hint
+            )
+    if not cli:
+        next_steps.append("Install the pinned HyperFrames CLI with: " + setup_hint)
+    if bundle_error:
+        next_steps.append(
+            "Restore the missing skill files or reinstall the complete skill folder, then rerun: "
+            + doctor_hint
+        )
     print(json.dumps({"ok": ok, "python": sys.version.split()[0], "node_version": node_version,
                       "node_supported": node_ok, "tools": tools, "hyperframes": cli,
-                      "bundle_error": bundle_error,
+                      "bundle_error": bundle_error, "next_steps": next_steps,
                       "note": "Browser and optional speech models are checked when used."}, indent=2))
     return 0 if ok else 1
 
