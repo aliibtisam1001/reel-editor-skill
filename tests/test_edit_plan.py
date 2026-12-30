@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / ".agents/skills/reel-editor"
@@ -448,6 +449,67 @@ class CompilerTests(unittest.TestCase):
             fourth, _ = compiler.compile_project(work)
             self.assertEqual(fourth["removed"], ["compositions/ch3.html"])
             self.assertFalse((work / "hf_app/compositions/ch3.html").exists())
+
+    def test_failed_apply_restores_previous_generated_project(self):
+        with tempfile.TemporaryDirectory() as temp:
+            work = make_work(Path(temp) / "work")
+            self.write_plan(work, base_plan())
+            compiler.compile_project(work)
+            manifest_path = work / ".reel-generated.json"
+            original_manifest_bytes = manifest_path.read_bytes()
+            original_manifest = json.loads(original_manifest_bytes.decode("utf-8"))
+            original_generated = {
+                relative: (work / "hf_app" / relative).read_bytes()
+                for relative in original_manifest["files"]
+            }
+            user_file = work / "hf_app/user-authored.txt"
+            user_file.write_bytes(b"Keep this user-authored file\n")
+
+            changed = base_plan()
+            changed["chapters"][0]["title"] = "Fresh\nstory update"
+            changed["chapters"][1]["heading"] = "Two tips"
+            changed["chapters"] = changed["chapters"][:2] + [
+                {"id": "ch4", "kind": "section", "start": 9, "duration": 3,
+                 "heading": "Next step"}
+            ]
+            self.write_plan(work, changed)
+            manifest_target = work.resolve() / ".reel-generated.json"
+            observed = {}
+            real_replace = os.replace
+
+            def fail_manifest_once(src, dst):
+                if not observed.get("triggered") and Path(dst) == manifest_target:
+                    observed["triggered"] = True
+                    observed["new_written"] = (
+                        (work / "hf_app/compositions/ch4.html").is_file())
+                    observed["obsolete_removed"] = not (
+                        work / "hf_app/compositions/ch3.html").exists()
+                    observed["updated_written"] = (
+                        (work / "hf_app/compositions/ch1.html").read_bytes()
+                        != original_generated["compositions/ch1.html"])
+                    raise OSError("simulated manifest replacement failure")
+                return real_replace(src, dst)
+
+            with patch.object(compiler.os, "replace", side_effect=fail_manifest_once):
+                with self.assertRaisesRegex(OSError, "simulated manifest replacement failure"):
+                    compiler.compile_project(work)
+
+            self.assertTrue(observed.get("triggered"))
+            self.assertTrue(observed.get("new_written"),
+                            "new composition should be written before manifest replacement")
+            self.assertTrue(observed.get("obsolete_removed"),
+                            "obsolete composition should be removed before manifest replacement")
+            self.assertTrue(observed.get("updated_written"),
+                            "updated composition should be written before manifest replacement")
+            self.assertEqual(manifest_path.read_bytes(), original_manifest_bytes)
+            for relative, original_bytes in original_generated.items():
+                self.assertEqual((work / "hf_app" / relative).read_bytes(), original_bytes, relative)
+            self.assertTrue((work / "hf_app/compositions/ch3.html").is_file())
+            self.assertFalse((work / "hf_app/compositions/ch4.html").exists())
+            self.assertEqual(user_file.read_bytes(), b"Keep this user-authored file\n")
+            self.assertEqual(list(work.glob(".compile-stage-*")), [])
+            self.assertFalse((work / ".reel-generated.json.restore").exists())
+            self.assertFalse((work / "hf_app/compositions/ch3.html.restore").exists())
 
     def test_overwrite_protection_and_force(self):
         with tempfile.TemporaryDirectory() as temp:
