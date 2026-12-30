@@ -692,6 +692,39 @@ class AuditTests(unittest.TestCase):
             self.assertFalse(json.loads(result.stdout)["ok"])
             self.assertTrue((work / "audit-report.json").is_file())
 
+    def test_cli_audit_writes_report_for_malformed_chapter_id_and_zoom_start(self):
+        cases = [
+            ("list chapter id", lambda plan: plan.update(chapters=[
+                {"id": [], "kind": "section", "start": 0, "duration": 12}]),
+             "chapter_id_invalid"),
+            ("string zoom start", lambda plan: plan.update(
+                zooms=[{"start": "soon", "scale": 0.5}]), "schema_invalid_number"),
+            ("list zoom start", lambda plan: plan.update(
+                zooms=[{"start": [], "scale": 0.5}]), "schema_invalid_number"),
+        ]
+        for label, mutate, code in cases:
+            with self.subTest(label), tempfile.TemporaryDirectory() as temp:
+                work = make_work(Path(temp) / "work")
+                plan = base_plan()
+                mutate(plan)
+                (work / "edit-plan.json").write_text(json.dumps(plan), encoding="utf-8")
+                result = subprocess.run(
+                    [sys.executable, str(SCRIPTS / "reel.py"), "audit", str(work), "--compact"],
+                    capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertFalse(json.loads(result.stdout)["ok"])
+                report_path = work / "audit-report.json"
+                self.assertTrue(report_path.is_file())
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertFalse(report["ok"])
+                self.assertIn(code, [f["code"] for f in report["findings"]])
+                for finding in report["findings"]:
+                    if "chapter" in finding:
+                        self.assertIsInstance(finding["chapter"], str)
+                    if "time" in finding:
+                        self.assertIsInstance(finding["time"], (int, float))
+
     def test_hand_authored_html_static_audit_findings(self):
         with tempfile.TemporaryDirectory() as temp:
             hf_app = Path(temp) / "hf_app"
