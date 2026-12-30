@@ -435,10 +435,10 @@ agents are welcome, including failures and partial results.
 
 Open starter tasks include:
 
-- [#7: Verify GitHub Copilot for VS Code compatibility](https://github.com/aliibtisam1001/reel-editor-skill/issues/7).
-- [#13: Verify v1.0.1 automatic skill discovery in other coding agents](https://github.com/aliibtisam1001/reel-editor-skill/issues/13).
+- [#1: Verify the released ZIP in Claude Code](https://github.com/aliibtisam1001/reel-editor-skill/issues/1).
+- [#2: Verify the released ZIP in Cursor](https://github.com/aliibtisam1001/reel-editor-skill/issues/2).
 
-These tasks are labeled `good first issue` and `help wanted`. Follow the issue links
+These tasks are labeled `good first issue`. Follow the issue links
 for current status, or read the [starter-task page](docs/GOOD_FIRST_ISSUES.md) for
 scope, acceptance criteria, the existing compatibility tasks, and completed work.
 
@@ -452,6 +452,13 @@ Sajjal also added
 in [PR #26](https://github.com/aliibtisam1001/reel-editor-skill/pull/26), and fixed
 [#27 - Malformed-caption audit crashes](https://github.com/aliibtisam1001/reel-editor-skill/issues/27)
 in [PR #28](https://github.com/aliibtisam1001/reel-editor-skill/pull/28).
+Her [v1.0.1 Copilot/macOS report](https://github.com/aliibtisam1001/reel-editor-skill/issues/7#issuecomment-8120665582)
+completes investigations #7 and #13: automatic discovery/activation and the
+sample workflow passed using installed Chrome after a browser-download stall.
+The [spoken-edit follow-up](https://github.com/aliibtisam1001/reel-editor-skill/issues/7#issuecomment-8121058703)
+remains partial because icons obscured captions. These contributor-reported
+results cover one recorded environment, not newer release discovery or other
+agents; visual review remains required.
 
 Completed contribution from [sarthakshetty94](https://github.com/sarthakshetty94):
 [#20 - Malformed closing-chapter cue validation](https://github.com/aliibtisam1001/reel-editor-skill/issues/20)
@@ -466,6 +473,8 @@ Completed contribution from [med4ka](https://github.com/med4ka):
 in [PR #25](https://github.com/aliibtisam1001/reel-editor-skill/pull/25).
 
 Completed contributions from [Mohamed2Elsherbiny](https://github.com/Mohamed2Elsherbiny):
+[#16 - Declarative plans, optional face framing, and spoken-edit evals](https://github.com/aliibtisam1001/reel-editor-skill/issues/16)
+in [PR #17](https://github.com/aliibtisam1001/reel-editor-skill/pull/17),
 [#29 - Malformed-plan audit crashes with face data](https://github.com/aliibtisam1001/reel-editor-skill/issues/29)
 in [PR #30](https://github.com/aliibtisam1001/reel-editor-skill/pull/30),
 [#21 - Compiler rollback regression](https://github.com/aliibtisam1001/reel-editor-skill/issues/21)
