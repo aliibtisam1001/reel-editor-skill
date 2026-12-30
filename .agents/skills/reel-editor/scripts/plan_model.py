@@ -123,13 +123,34 @@ def plan_closing_hold(plan):
     return round(float(last["duration"]) - latest, 6)
 
 
+def _graphic_number(value, default=None):
+    """Coerce a valid finite number for best-effort layout estimates."""
+    if value is None:
+        return default
+    return float(value) if is_number(value) else None
+
+
 def plan_graphic_boxes(plan):
-    """Estimated plan-derived graphic boxes with visible global time ranges."""
+    """Estimated plan-derived graphic boxes with visible global time ranges.
+
+    Malformed plans may still reach geometry checks (validation reports the
+    structural errors). Skip entries without usable numeric geometry instead
+    of raising so audit can return its findings.
+    """
     boxes = []
-    for chapter in plan.get("chapters", []):
+    if not isinstance(plan, dict):
+        return boxes
+    chapters = plan.get("chapters")
+    if not isinstance(chapters, list):
+        return boxes
+    for chapter in chapters:
+        if not isinstance(chapter, dict):
+            continue
         cid = chapter.get("id")
-        cstart = float(chapter.get("start", 0.0))
-        cdur = float(chapter.get("duration", 0.0))
+        cstart = _graphic_number(chapter.get("start", 0.0))
+        cdur = _graphic_number(chapter.get("duration", 0.0))
+        if cstart is None or cdur is None:
+            continue
         cend = cstart + cdur
         kind = chapter.get("kind")
         if kind == "hook":
@@ -142,38 +163,50 @@ def plan_graphic_boxes(plan):
         else:
             heading = chapter.get("heading")
             if heading:
-                layout = GRAPHIC_LAYOUT["heading"]
-                width = 1080.0 - layout["left"] - layout["right"]
-                hat = cstart + float(chapter.get("heading_at", 0.0) or 0.0)
-                boxes.append({"chapter": cid, "kind": "heading",
-                              "box": _text_box(heading, layout["left"], layout["top"], width, layout),
-                              "start": hat, "end": cend, "approximate": False})
-        if chapter.get("items"):
+                heading_offset = _graphic_number(chapter.get("heading_at", 0.0))
+                if heading_offset is not None:
+                    layout = GRAPHIC_LAYOUT["heading"]
+                    width = 1080.0 - layout["left"] - layout["right"]
+                    hat = cstart + heading_offset
+                    boxes.append({"chapter": cid, "kind": "heading",
+                                  "box": _text_box(heading, layout["left"], layout["top"], width, layout),
+                                  "start": hat, "end": cend, "approximate": False})
+        items = chapter.get("items")
+        if isinstance(items, list) and items:
             layout = GRAPHIC_LAYOUT["list"]
             width = 1080.0 - layout["left"] - layout["right"]
             y = layout["top"]
-            for item in chapter["items"]:
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                at_offset = _graphic_number(item.get("at", 0.0))
+                if at_offset is None:
+                    continue
                 item_box = _text_box(item.get("text", ""), layout["left"], y, width, layout)
-                at = cstart + float(item.get("at", 0.0) or 0.0)
+                at = cstart + at_offset
                 boxes.append({"chapter": cid, "kind": "list_item", "box": item_box,
                               "start": at, "end": cend, "approximate": False})
                 y += item_box["h"]
-        if chapter.get("card"):
-            card = chapter["card"]
-            at = cstart + float(card.get("at", 0.0) or 0.0)
-            boxes.append({"chapter": cid, "kind": "card",
-                          "box": {"x": float(card["left"]), "y": float(card["top"]),
-                                  "w": float(card["width"]), "h": float(card["height"])},
-                          "start": at, "end": cend, "approximate": False})
-        if chapter.get("callout"):
-            callout = chapter["callout"]
+        card = chapter.get("card")
+        if isinstance(card, dict):
+            at_offset = _graphic_number(card.get("at", 0.0))
+            coords = [_graphic_number(card.get(key)) for key in ("left", "top", "width", "height")]
+            if at_offset is not None and all(value is not None for value in coords):
+                left, top, width, height = coords
+                boxes.append({"chapter": cid, "kind": "card",
+                              "box": {"x": left, "y": top, "w": width, "h": height},
+                              "start": cstart + at_offset, "end": cend, "approximate": False})
+        callout = chapter.get("callout")
+        if isinstance(callout, dict):
             layout = GRAPHIC_LAYOUT["callout"]
-            width = float(callout.get("width", layout["default_width"]))
-            at = cstart + float(callout.get("at", 0.0) or 0.0)
-            boxes.append({"chapter": cid, "kind": "callout",
-                          "box": _text_box(callout.get("text", ""), callout["left"], callout["top"],
-                                           width, layout),
-                          "start": at, "end": cend, "approximate": False})
+            at_offset = _graphic_number(callout.get("at", 0.0))
+            width = _graphic_number(callout.get("width", layout["default_width"]))
+            left = _graphic_number(callout.get("left"))
+            top = _graphic_number(callout.get("top"))
+            if None not in (at_offset, width, left, top):
+                boxes.append({"chapter": cid, "kind": "callout",
+                              "box": _text_box(callout.get("text", ""), left, top, width, layout),
+                              "start": cstart + at_offset, "end": cend, "approximate": False})
     return boxes
 
 

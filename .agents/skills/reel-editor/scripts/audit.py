@@ -634,18 +634,32 @@ def compute_geometry(work_dir, hf_app, static_result, plan=None, plan_findings=N
     # Captions: plan-derived are exact layout estimates (errors); CSS boxes warn.
     if plan is not None:
         caption_ranges = []
-        captions = plan.get("captions")
-        for caption in captions if isinstance(captions, list) else []:
-            if isinstance(caption, dict) and all(is_number(caption.get(k)) for k in ("start", "end")):
-                caption_ranges.append({"box": plan_model.caption_box(caption.get("text", "")),
-                                       "start": float(caption["start"]), "end": float(caption["end"]),
-                                       "text": caption.get("text", ""), "approximate": False,
-                                       "chapter": None})
-        graphics = plan_model.plan_graphic_boxes(plan)
+        graphics = []
         zooms = []
-        for zoom in plan.get("zooms", []):
-            if is_number(zoom.get("start")) and is_number(zoom.get("scale")):
-                zend = float(zoom["end"]) if is_number(zoom.get("end")) else float(plan["duration"])
+        # Malformed fields are skipped here; validation reports them as errors.
+        if isinstance(plan, dict):
+            captions = plan.get("captions")
+            for caption in captions if isinstance(captions, list) else []:
+                if (isinstance(caption, dict) and isinstance(caption.get("text"), str)
+                        and all(is_number(caption.get(k)) for k in ("start", "end"))):
+                    caption_ranges.append({"box": plan_model.caption_box(caption["text"]),
+                                           "start": float(caption["start"]), "end": float(caption["end"]),
+                                           "text": caption["text"], "approximate": False,
+                                           "chapter": None})
+            graphics = plan_model.plan_graphic_boxes(plan)
+            raw_zooms = plan.get("zooms")
+            for zoom in raw_zooms if isinstance(raw_zooms, list) else []:
+                if not (isinstance(zoom, dict) and is_number(zoom.get("start"))
+                        and is_number(zoom.get("scale"))):
+                    continue
+                if "end" in zoom and zoom.get("end") is not None:
+                    if not is_number(zoom.get("end")):
+                        continue
+                    zend = float(zoom["end"])
+                elif is_number(plan.get("duration")):
+                    zend = float(plan["duration"])
+                else:
+                    continue
                 zooms.append({"start": float(zoom["start"]), "end": zend, "scale": float(zoom["scale"])})
     else:
         caption_ranges = hand_captions or []

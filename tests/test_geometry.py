@@ -283,6 +283,123 @@ class GeometryAuditTests(unittest.TestCase):
             self.assertGreaterEqual(geometry["errors"], 2)
             self.assertFalse(report["ok"])
 
+    def test_malformed_plan_fields_do_not_crash_geometry_audit(self):
+        cases = [
+            ("string zoom", {"zooms": ["zoom"]}, "zooms[0]", "schema_invalid_type"),
+            ("non-list zooms", {"zooms": "zoom"}, "Plan zooms must be a list", "schema_invalid_type"),
+            ("non-list chapters", {"chapters": "chapters"}, "Plan chapters must be a list",
+             "schema_invalid_type"),
+            ("non-object chapter", {"chapters": ["chapters"]}, "chapters[0]", "schema_invalid_type"),
+            ("malformed callout", {"chapters": [
+                {"id": "ch1", "kind": "section", "start": 0, "duration": 12, "heading": "Demo",
+                 "callout": {"text": "note", "left": "x", "top": 700}}
+            ]}, "chapters[0].callout.left", "schema_invalid_number"),
+            ("malformed heading cue", {"chapters": [
+                {"id": "ch1", "kind": "section", "start": 0, "duration": 12, "heading": "Demo",
+                 "heading_at": "soon"}
+            ]}, "chapters[0].heading_at", "schema_invalid_number"),
+            ("malformed card", {"chapters": [
+                {"id": "ch1", "kind": "card", "start": 0, "duration": 12, "heading": "Demo",
+                 "card": {"src": "sticker-star.svg", "left": "x", "top": 1000,
+                          "width": 500, "height": 400}}
+            ]}, "chapters[0].card.left", "schema_invalid_number"),
+        ]
+        for label, overrides, location, code in cases:
+            with self.subTest(label), tempfile.TemporaryDirectory() as temp:
+                work = make_work(Path(temp) / "work")
+                plan = {
+                    "version": 1,
+                    "duration": 12,
+                    "chapters": [{"id": "ch1", "kind": "section", "start": 0,
+                                  "duration": 12, "heading": "Chapter 1"}],
+                    "captions": [{"start": 0.2, "end": 3.0, "text": "Make your story"}],
+                    "zooms": [],
+                }
+                plan.update(overrides)
+                (work / "edit-plan.json").write_text(json.dumps(plan), encoding="utf-8")
+                write_faces(work, [{"time": 0.0, "faces": [
+                    {"x": 20.0, "y": 100.0, "w": 100.0, "h": 100.0}
+                ]}])
+                report, _ = audit.audit_project(work)
+                self.assertFalse(report["ok"])
+                self.assertEqual(set(report["geometry"]),
+                                 {"checked", "source", "errors", "warnings", "findings"})
+                self.assertTrue(report["geometry"]["checked"])
+                self.assertEqual(report["geometry"]["source"], "faces.json")
+                self.assertEqual(report["geometry"]["findings"], [])
+                matching = [f for f in report["findings"] if f["code"] == code
+                            and location in f["message"]]
+                self.assertTrue(matching, report["findings"])
+
+        with tempfile.TemporaryDirectory() as temp:
+            work = make_work(Path(temp) / "work")
+            (work / "edit-plan.json").write_text("[]", encoding="utf-8")
+            write_faces(work, [{"time": 0.0, "faces": [
+                {"x": 20.0, "y": 100.0, "w": 100.0, "h": 100.0}
+            ]}])
+            report, _ = audit.audit_project(work)
+            self.assertFalse(report["ok"])
+            self.assertIn("plan_invalid", {f["code"] for f in report["findings"]})
+            self.assertEqual(set(report["geometry"]),
+                             {"checked", "source", "errors", "warnings", "findings"})
+
+    def test_cli_audit_writes_report_for_malformed_plan_with_faces(self):
+        cases = [
+            ("string zoom", {"zooms": ["zoom"]}, "zooms[0]"),
+            ("malformed callout", {"chapters": [
+                {"id": "ch1", "kind": "section", "start": 0, "duration": 12, "heading": "Demo",
+                 "callout": {"text": "note", "left": "x", "top": 700}}
+            ]}, "chapters[0].callout.left"),
+        ]
+        for label, overrides, location in cases:
+            with self.subTest(label), tempfile.TemporaryDirectory() as temp:
+                work = make_work(Path(temp) / "work")
+                plan = {
+                    "version": 1,
+                    "duration": 12,
+                    "chapters": [{"id": "ch1", "kind": "section", "start": 0,
+                                  "duration": 12, "heading": "Chapter 1"}],
+                    "captions": [{"start": 0.2, "end": 3.0, "text": "Make your story"}],
+                    "zooms": [],
+                }
+                plan.update(overrides)
+                (work / "edit-plan.json").write_text(json.dumps(plan), encoding="utf-8")
+                write_faces(work, [{"time": 0.0, "faces": [
+                    {"x": 20.0, "y": 100.0, "w": 100.0, "h": 100.0}
+                ]}])
+                result = subprocess.run(
+                    [sys.executable, str(SCRIPTS / "reel.py"), "audit", str(work), "--compact"],
+                    capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                printed = json.loads(result.stdout)
+                self.assertFalse(printed["ok"])
+                self.assertEqual(set(printed["geometry"]),
+                                 {"checked", "source", "errors", "warnings", "findings"})
+                report_path = work / "audit-report.json"
+                self.assertTrue(report_path.is_file())
+                full = json.loads(report_path.read_text(encoding="utf-8"))
+                self.assertTrue(any(location in finding["message"] for finding in full["findings"]))
+
+    def test_plan_graphic_boxes_skip_malformed_entries(self):
+        valid = {"id": "ok", "kind": "section", "start": 0, "duration": 4, "heading": "Keep me"}
+        boxes = plan_model.plan_graphic_boxes({
+            "chapters": [
+                valid,
+                "not-a-chapter",
+                {"id": "bad-time", "kind": "section", "start": "zero", "duration": 4,
+                 "heading": "Skip"},
+                {"id": "bad-card", "kind": "card", "start": 0, "duration": 4, "heading": "Skip",
+                 "card": {"left": "x", "top": 100, "width": 200, "height": 100}},
+                {"id": "bad-callout", "kind": "section", "start": 0, "duration": 4,
+                 "heading": "Skip", "callout": {"text": "Skip", "left": "x", "top": 500}},
+            ],
+        })
+        self.assertEqual([(box["chapter"], box["kind"]) for box in boxes],
+                         [("ok", "heading"), ("bad-card", "heading"), ("bad-callout", "heading")])
+        self.assertEqual(plan_model.plan_graphic_boxes([]), [])
+        self.assertEqual(plan_model.plan_graphic_boxes({"chapters": "bad"}), [])
+
     def test_hand_authored_css_geometry_is_warning_estimate(self):
         with tempfile.TemporaryDirectory() as temp:
             work = Path(temp)
