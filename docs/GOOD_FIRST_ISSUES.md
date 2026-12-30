@@ -2,10 +2,8 @@
 
 Pick an [open starter issue](https://github.com/aliibtisam1001/reel-editor-skill/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22)
 and comment there to coordinate work. Check the issue's current status before
-starting. Tasks #7, #8, #13, and #21 are labeled `good first issue` and
+starting. Tasks #7 and #13 are labeled `good first issue` and
 `help wanted`, with `documentation` or `enhancement` labels for their scope.
-The larger follow-up #19 is labeled `enhancement` and `help wanted`;
-it is listed separately below.
 
 For a different idea, search
 [existing issues](https://github.com/aliibtisam1001/reel-editor-skill/issues)
@@ -55,21 +53,6 @@ Acceptance criteria:
 Mark speech inspection, transcription, and custom editing untested unless they
 were actually performed. A reproducible partial result or failure is useful.
 
-### [#8 - Document a tested Ubuntu standalone setup](https://github.com/aliibtisam1001/reel-editor-skill/issues/8)
-
-Scope: one recorded Ubuntu version and architecture; documentation only.
-
-Acceptance criteria:
-
-- Record actual prerequisite installation commands and verify tool versions in a fresh terminal/session.
-- Test the public ZIP outside a repository checkout using new work/output paths.
-- Run setup, doctor, sample, verify, and render, noting any browser/system dependencies actually needed.
-- Add `docs/LINUX.md` with tested commands and link it from the README prerequisite section.
-- Link the evidence in a documentation PR and disclose local/VM/cloud mode, reused software/caches, and untested agent or speech capabilities.
-
-Use the synthetic sample and keep generated media and dependencies out of Git.
-Linux regression CI alone does not establish standalone browser-render coverage.
-
 ### [#13 - Verify v1.0.1 automatic skill discovery in other coding agents](https://github.com/aliibtisam1001/reel-editor-skill/issues/13)
 
 Scope: test one actual non-Codex agent version on one operating system using the
@@ -93,56 +76,18 @@ verification gap, not a confirmed discovery bug. One tested agent is a useful
 first contribution; leave other agents and spoken editing unverified unless
 actually tested.
 
-### [#21 - Test compiler rollback after an interrupted file replacement](https://github.com/aliibtisam1001/reel-editor-skill/issues/21)
-
-Scope: one focused data-preservation regression using the existing temporary
-project fixtures and Python's standard library.
-
-Acceptance criteria:
-
-- Compile a valid project, then change its plan to update, add, and remove generated files.
-- Simulate a one-time failure during final manifest replacement, allowing rollback to run normally.
-- Assert that original HTML, removed compositions, and manifest bytes are restored, newly generated files are removed, and unrelated user files are untouched.
-- Check staging cleanup and keep the test independent of browser, network, and media rendering on Windows/Linux Python 3.10/3.12.
-
-Start in [compiler.py](../.agents/skills/reel-editor/scripts/compiler.py) and
-[test_edit_plan.py](../tests/test_edit_plan.py). Assert restored file state rather
-than exact internal call counts. Make a minimal implementation fix only if the
-test reveals a rollback defect.
-
-## Larger follow-up tasks
-
-The task below extends the optional edit-plan workflow introduced in
-[PR #17](https://github.com/aliibtisam1001/reel-editor-skill/pull/17). It has a
-`help wanted` label and is broader than the starter tasks above.
-
-### [#19 - Warn when planned cards or callouts overlap active captions](https://github.com/aliibtisam1001/reel-editor-skill/issues/19)
-
-Scope: advisory checks for declarative plans, comparing estimated rectangles
-only when the elements' visible time ranges overlap. Face data is not required.
-
-Acceptance criteria:
-
-- Report a stable warning code, element identities, overlapping time range, and useful position information.
-- Test a collision, spatial separation, temporal separation, and a project without face data; touching time boundaries must not count as overlap.
-- Preserve report fields, compact counts, exit behavior, and the five-key face-geometry section.
-- Explain that estimated bounds cannot prove all rendered frames are clear, and keep visual review required.
-
-Start in [audit.py](../.agents/skills/reel-editor/scripts/audit.py) and the layout
-helpers in [plan_model.py](../.agents/skills/reel-editor/scripts/plan_model.py).
-Automatic repositioning, stickers, and full browser/CSS/GSAP motion analysis are
-outside this first pass.
-
 ## Completed starter tasks
 
 | Issue | Delivered contribution | Merged PR |
 | --- | --- | --- |
 | [#3 - Tested macOS setup](https://github.com/aliibtisam1001/reel-editor-skill/issues/3) | [macOS guide](MACOS.md), with GitHub-hosted CLI-only test evidence and its limits | [#6](https://github.com/aliibtisam1001/reel-editor-skill/pull/6) |
 | [#4 - Demo walkthrough](https://github.com/aliibtisam1001/reel-editor-skill/issues/4) | [Bundled silent-sample walkthrough](DEMO_WALKTHROUGH.md) | [#5](https://github.com/aliibtisam1001/reel-editor-skill/pull/5) |
+| [#8 - Ubuntu standalone setup](https://github.com/aliibtisam1001/reel-editor-skill/issues/8) | [Ubuntu guide](LINUX.md) with contributor-reported v1.0.4 CLI sample verification/rendering, reused tools/caches, and the untested clean-machine `apt` installation clearly disclosed | [#32](https://github.com/aliibtisam1001/reel-editor-skill/pull/32) |
 | [#9 - Standalone paths with spaces and Unicode](https://github.com/aliibtisam1001/reel-editor-skill/issues/9) | [Archive regression test](../tests/test_reel.py) for installed/workspace paths with spaces and Unicode, with passing Windows/Linux Python 3.10/3.12 CI | [#14](https://github.com/aliibtisam1001/reel-editor-skill/pull/14) |
 | [#10 - Supplied timed transcript guide](https://github.com/aliibtisam1001/reel-editor-skill/issues/10) | [Guide](../.agents/skills/reel-editor/references/timed-transcript.md) with a fictional transcript, prompt, timing checks, and visual-review guidance, linked from the installed skill | [#15](https://github.com/aliibtisam1001/reel-editor-skill/pull/15) |
 | [#11 - Actionable doctor hints](https://github.com/aliibtisam1001/reel-editor-skill/issues/11) | Additive `next_steps` setup hints in the current source, documentation, and focused regression tests | [#12](https://github.com/aliibtisam1001/reel-editor-skill/pull/12) |
 | [#20 - Malformed closing-chapter cue validation](https://github.com/aliibtisam1001/reel-editor-skill/issues/20) | [Validation fix](../.agents/skills/reel-editor/scripts/plan_model.py) in the current source, with regression coverage for malformed cue times and valid closing holds | [#23](https://github.com/aliibtisam1001/reel-editor-skill/pull/23) |
+| [#21 - Compiler rollback regression](https://github.com/aliibtisam1001/reel-editor-skill/issues/21) | [Failure-injection test](../tests/test_edit_plan.py) verifies restoration of the manifest and original generated files, removal of new files, preservation of user files, and staging cleanup | [#31](https://github.com/aliibtisam1001/reel-editor-skill/pull/31) |
 | [#22 - Complete portable edit-plan example](https://github.com/aliibtisam1001/reel-editor-skill/issues/22) | [Example JSON](../.agents/skills/reel-editor/resources/examples/minimal-edit-plan.json) and [fictional 12-second walkthrough](../.agents/skills/reel-editor/references/edit-plan.md#try-a-12-second-edit) in the current source, with compilation, audit, and archive regression coverage | [#25](https://github.com/aliibtisam1001/reel-editor-skill/pull/25) |
 
 ## Completed follow-up tasks
@@ -150,6 +95,9 @@ outside this first pass.
 | Issue | Delivered contribution | Merged PR |
 | --- | --- | --- |
 | [#18 - Plain-text SRT transcript import](https://github.com/aliibtisam1001/reel-editor-skill/issues/18) | SRT input for `plan init` and `audit` in the current source, with a [portable example](../.agents/skills/reel-editor/references/timed-transcript.md#plain-text-srt), timing validation, and regression tests | [#24](https://github.com/aliibtisam1001/reel-editor-skill/pull/24) |
+| [#19 - Card/callout overlap warnings](https://github.com/aliibtisam1001/reel-editor-skill/issues/19) | Advisory [layout estimates](../.agents/skills/reel-editor/references/edit-plan.md#cards-and-callouts-over-captions) in the current source, independent of face data; visual review remains required | [#26](https://github.com/aliibtisam1001/reel-editor-skill/pull/26) |
+| [#27 - Malformed-caption audit crashes](https://github.com/aliibtisam1001/reel-editor-skill/issues/27) | [Audit guards](../.agents/skills/reel-editor/scripts/audit.py) preserve structured validation findings and CLI report writing for malformed captions, including transcript/face-data cases | [#28](https://github.com/aliibtisam1001/reel-editor-skill/pull/28) |
+| [#29 - Malformed-plan audit crashes with face data](https://github.com/aliibtisam1001/reel-editor-skill/issues/29) | Best-effort [geometry handling](../.agents/skills/reel-editor/scripts/audit.py) and [graphic estimates](../.agents/skills/reel-editor/scripts/plan_model.py) skip malformed entries while preserving validation errors, valid-element checks, and CLI report writing | [#30](https://github.com/aliibtisam1001/reel-editor-skill/pull/30) |
 
 The macOS guide and demo walkthrough were submitted by
 [ShashankS1011](https://github.com/ShashankS1011). The doctor enhancement was
@@ -163,4 +111,12 @@ in [PR #24](https://github.com/aliibtisam1001/reel-editor-skill/pull/24).
 The portable edit-plan example and walkthrough were contributed by
 [med4ka](https://github.com/med4ka) in
 [PR #25](https://github.com/aliibtisam1001/reel-editor-skill/pull/25).
+Sajjal also contributed the overlap warnings in
+[PR #26](https://github.com/aliibtisam1001/reel-editor-skill/pull/26) and the
+caption audit fix in [PR #28](https://github.com/aliibtisam1001/reel-editor-skill/pull/28).
+The face-aware audit fix, rollback regression, and Ubuntu guide were contributed
+by [Mohamed2Elsherbiny](https://github.com/Mohamed2Elsherbiny) in
+[PR #30](https://github.com/aliibtisam1001/reel-editor-skill/pull/30),
+[PR #31](https://github.com/aliibtisam1001/reel-editor-skill/pull/31), and
+[PR #32](https://github.com/aliibtisam1001/reel-editor-skill/pull/32).
 Follow issue links for the latest status and discussion.

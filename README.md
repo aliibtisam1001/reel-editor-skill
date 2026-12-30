@@ -436,26 +436,22 @@ agents are welcome, including failures and partial results.
 Open starter tasks include:
 
 - [#7: Verify GitHub Copilot for VS Code compatibility](https://github.com/aliibtisam1001/reel-editor-skill/issues/7).
-- [#8: Document a tested Ubuntu standalone setup](https://github.com/aliibtisam1001/reel-editor-skill/issues/8).
 - [#13: Verify v1.0.1 automatic skill discovery in other coding agents](https://github.com/aliibtisam1001/reel-editor-skill/issues/13).
-- [#21: Test compiler rollback after an interrupted file replacement](https://github.com/aliibtisam1001/reel-editor-skill/issues/21).
 
 These tasks are labeled `good first issue` and `help wanted`. Follow the issue links
 for current status, or read the [starter-task page](docs/GOOD_FIRST_ISSUES.md) for
 scope, acceptance criteria, the existing compatibility tasks, and completed work.
-
-A larger enhancement labeled `help wanted`:
-
-- [#19: Warn when planned cards or callouts overlap active captions](https://github.com/aliibtisam1001/reel-editor-skill/issues/19).
-
-The starter-task page includes scope and acceptance criteria for this follow-up
-to the optional edit-plan workflow from [PR #17](https://github.com/aliibtisam1001/reel-editor-skill/pull/17).
 
 Completed contributions from [sajjalf23](https://github.com/sajjalf23):
 [#9 - Standalone paths with spaces and Unicode](https://github.com/aliibtisam1001/reel-editor-skill/issues/9)
 in [PR #14](https://github.com/aliibtisam1001/reel-editor-skill/pull/14), and
 [#10 - Supplied timed transcript guide](https://github.com/aliibtisam1001/reel-editor-skill/issues/10)
 in [PR #15](https://github.com/aliibtisam1001/reel-editor-skill/pull/15).
+Sajjal also added
+[#19 - Card/callout overlap warnings](https://github.com/aliibtisam1001/reel-editor-skill/issues/19)
+in [PR #26](https://github.com/aliibtisam1001/reel-editor-skill/pull/26), and fixed
+[#27 - Malformed-caption audit crashes](https://github.com/aliibtisam1001/reel-editor-skill/issues/27)
+in [PR #28](https://github.com/aliibtisam1001/reel-editor-skill/pull/28).
 
 Completed contribution from [sarthakshetty94](https://github.com/sarthakshetty94):
 [#20 - Malformed closing-chapter cue validation](https://github.com/aliibtisam1001/reel-editor-skill/issues/20)
@@ -469,8 +465,19 @@ Completed contribution from [med4ka](https://github.com/med4ka):
 [#22 - Complete portable edit-plan example](https://github.com/aliibtisam1001/reel-editor-skill/issues/22)
 in [PR #25](https://github.com/aliibtisam1001/reel-editor-skill/pull/25).
 
-The closing-cue validation fix, SRT import, and runnable edit-plan example are
-available on `main`; the published v1.0.4 ZIP predates PRs #23, #24, and #25.
+Completed contributions from [Mohamed2Elsherbiny](https://github.com/Mohamed2Elsherbiny):
+[#29 - Malformed-plan audit crashes with face data](https://github.com/aliibtisam1001/reel-editor-skill/issues/29)
+in [PR #30](https://github.com/aliibtisam1001/reel-editor-skill/pull/30),
+[#21 - Compiler rollback regression](https://github.com/aliibtisam1001/reel-editor-skill/issues/21)
+in [PR #31](https://github.com/aliibtisam1001/reel-editor-skill/pull/31), and
+[#8 - Ubuntu standalone setup](https://github.com/aliibtisam1001/reel-editor-skill/issues/8)
+in [PR #32](https://github.com/aliibtisam1001/reel-editor-skill/pull/32).
+The [Ubuntu guide](docs/LINUX.md) records the contributor's CLI-only test of the
+public v1.0.4 ZIP, including reused tools/caches and the untested `apt` install.
+
+The closing-cue validation fix, SRT import, runnable edit-plan example,
+card/callout overlap warnings, and audit crash fixes are available on `main`.
+The published v1.0.4 ZIP predates these runtime updates.
 
 Build an installable skill archive with:
 
