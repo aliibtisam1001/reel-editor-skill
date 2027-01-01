@@ -147,6 +147,9 @@ def plan_graphic_boxes(plan):
         if not isinstance(chapter, dict):
             continue
         cid = chapter.get("id")
+        # Geometry findings use this reference too; keep invalid IDs out of
+        # metadata while validation reports the original malformed value.
+        cid = cid if isinstance(cid, str) else None
         cstart = _graphic_number(chapter.get("start", 0.0))
         cdur = _graphic_number(chapter.get("duration", 0.0))
         if cstart is None or cdur is None:
@@ -340,43 +343,46 @@ def validate_plan(plan, prep_duration=None, assets_dir=None, safe_zoom_max=None)
             if not isinstance(chapter, dict):
                 _add(errors, findings, "schema_invalid_type", f"{where} must be an object.")
                 continue
+            cid = chapter.get("id")
+            # Findings must stay hashable/sortable for audit dedupe and sort,
+            # so a malformed (non-string) id is reported without a chapter ref.
+            cid_ref = cid if isinstance(cid, str) else None
             kind = chapter.get("kind")
             if kind not in CHAPTER_KINDS:
                 _add(errors, findings, "chapter_kind_invalid",
-                     f"{where}.kind must be one of {', '.join(CHAPTER_KINDS)}.", chapter=chapter.get("id"))
+                     f"{where}.kind must be one of {', '.join(CHAPTER_KINDS)}.", chapter=cid_ref)
                 allowed_fields = set(CHAPTER_FIELDS["hook"]) | {"heading", "heading_at", "items", "card", "callout"}
             else:
                 allowed_fields = CHAPTER_FIELDS[kind]
             for key in sorted(set(chapter) - allowed_fields):
                 _add(errors, findings, "schema_unknown_field",
-                     f"{where} has unknown field {key!r} for kind {kind!r}.", chapter=chapter.get("id"), field=key)
-            cid = chapter.get("id")
+                     f"{where} has unknown field {key!r} for kind {kind!r}.", chapter=cid_ref, field=key)
             if not isinstance(cid, str) or not SLUG_RE.match(cid) or len(cid) > 48:
                 _add(errors, findings, "chapter_id_invalid",
                      f"{where}.id must be a safe lowercase slug (letters, digits, hyphens; max 48).")
             elif cid in RESERVED_CHAPTER_IDS:
                 _add(errors, findings, "chapter_id_reserved",
-                     f"{where}.id {cid!r} is reserved for the generated player or captions.", chapter=cid)
+                     f"{where}.id {cid!r} is reserved for the generated player or captions.", chapter=cid_ref)
             elif cid in seen_ids:
-                _add(errors, findings, "chapter_duplicate_id", f"Duplicate chapter id: {cid}.", chapter=cid)
+                _add(errors, findings, "chapter_duplicate_id", f"Duplicate chapter id: {cid}.", chapter=cid_ref)
             else:
                 seen_ids.add(cid)
             start, cdur = chapter.get("start"), chapter.get("duration")
             start_ok = _check_number(start, where, "start", findings, errors, minimum=0)
             dur_ok = _check_number(cdur, where, "duration", findings, errors, positive=True)
             if start_ok and dur_ok:
-                timeline.append({"index": index, "id": cid, "start": float(start),
+                timeline.append({"index": index, "id": cid_ref, "start": float(start),
                                  "end": float(start) + float(cdur), "duration": float(cdur)})
             text = None
             if kind == "hook":
                 if "title" not in chapter:
-                    _add(errors, findings, "chapter_title_missing", f"{where} (hook) requires a title.", chapter=cid)
+                    _add(errors, findings, "chapter_title_missing", f"{where} (hook) requires a title.", chapter=cid_ref)
                 elif _check_text(chapter.get("title"), where, findings, errors, allow_newline=True, field="title"):
                     text = chapter["title"]
                     _check_accent(text, chapter["accent"], where, findings, errors) if "accent" in chapter else None
             elif kind in ("section", "list", "card"):
                 if "heading" not in chapter:
-                    _add(errors, findings, "chapter_heading_missing", f"{where} ({kind}) requires a heading.", chapter=cid)
+                    _add(errors, findings, "chapter_heading_missing", f"{where} ({kind}) requires a heading.", chapter=cid_ref)
                 elif _check_text(chapter.get("heading"), where, findings, errors, field="heading"):
                     text = chapter["heading"]
                     _check_accent(text, chapter["accent"], where, findings, errors) if "accent" in chapter else None
@@ -385,7 +391,7 @@ def validate_plan(plan, prep_duration=None, assets_dir=None, safe_zoom_max=None)
             if kind == "list":
                 items = chapter.get("items")
                 if not isinstance(items, list) or not items:
-                    _add(errors, findings, "list_items_missing", f"{where} (list) requires at least one item.", chapter=cid)
+                    _add(errors, findings, "list_items_missing", f"{where} (list) requires at least one item.", chapter=cid_ref)
                 else:
                     for item_index, item in enumerate(items):
                         iwhere = f"{where}.items[{item_index}]"
@@ -394,14 +400,14 @@ def validate_plan(plan, prep_duration=None, assets_dir=None, safe_zoom_max=None)
                             continue
                         for key in sorted(set(item) - {"text", "highlight", "at"}):
                             _add(errors, findings, "schema_unknown_field",
-                                 f"{iwhere} has unknown field {key!r}.", chapter=cid, field=key)
+                                 f"{iwhere} has unknown field {key!r}.", chapter=cid_ref, field=key)
                         if not _check_text(item.get("text"), iwhere, findings, errors):
                             pass
                         elif "highlight" in item:
                             _check_accent(item["text"], item["highlight"], iwhere, findings, errors)
                         if "at" not in item:
                             _add(errors, findings, "schema_missing_field", f"{iwhere}.at is required (local reveal time).",
-                                 chapter=cid, field="at")
+                                 chapter=cid_ref, field="at")
                         elif dur_ok:
                             _check_cue_time(item["at"], iwhere, "at", cdur, findings, errors)
             if "stickers" in chapter:
@@ -416,18 +422,18 @@ def validate_plan(plan, prep_duration=None, assets_dir=None, safe_zoom_max=None)
                             continue
                         for key in sorted(set(sticker) - {"src", "left", "top", "width", "height", "at"}):
                             _add(errors, findings, "schema_unknown_field",
-                                 f"{swhere} has unknown field {key!r}.", chapter=cid, field=key)
+                                 f"{swhere} has unknown field {key!r}.", chapter=cid_ref, field=key)
                         ref, problem = validate_asset_ref(sticker.get("src"), assets_dir)
                         if problem:
-                            _add(errors, findings, problem[0], f"{swhere}.src: {problem[1]}", chapter=cid)
+                            _add(errors, findings, problem[0], f"{swhere}.src: {problem[1]}", chapter=cid_ref)
                         for key in ("left", "top"):
                             if key not in sticker:
-                                _add(errors, findings, "schema_missing_field", f"{swhere}.{key} is required.", chapter=cid)
+                                _add(errors, findings, "schema_missing_field", f"{swhere}.{key} is required.", chapter=cid_ref)
                             else:
                                 _check_number(sticker.get(key), swhere, key, findings, errors)
                         for key in ("width", "height"):
                             if key not in sticker:
-                                _add(errors, findings, "schema_missing_field", f"{swhere}.{key} is required.", chapter=cid)
+                                _add(errors, findings, "schema_missing_field", f"{swhere}.{key} is required.", chapter=cid_ref)
                             else:
                                 _check_number(sticker.get(key), swhere, key, findings, errors, positive=True)
                         at = sticker.get("at", 0.0)
@@ -441,24 +447,24 @@ def validate_plan(plan, prep_duration=None, assets_dir=None, safe_zoom_max=None)
                 else:
                     for key in sorted(set(card) - {"src", "left", "top", "width", "height", "at", "alt"}):
                         _add(errors, findings, "schema_unknown_field",
-                             f"{cwhere} has unknown field {key!r}.", chapter=cid, field=key)
+                             f"{cwhere} has unknown field {key!r}.", chapter=cid_ref, field=key)
                     ref, problem = validate_asset_ref(card.get("src"), assets_dir)
                     if problem:
-                        _add(errors, findings, problem[0], f"{cwhere}.src: {problem[1]}", chapter=cid)
+                        _add(errors, findings, problem[0], f"{cwhere}.src: {problem[1]}", chapter=cid_ref)
                     for key in ("left", "top"):
                         if key not in card:
-                            _add(errors, findings, "schema_missing_field", f"{cwhere}.{key} is required.", chapter=cid)
+                            _add(errors, findings, "schema_missing_field", f"{cwhere}.{key} is required.", chapter=cid_ref)
                         else:
                             _check_number(card.get(key), cwhere, key, findings, errors)
                     for key in ("width", "height"):
                         if key not in card:
-                            _add(errors, findings, "schema_missing_field", f"{cwhere}.{key} is required.", chapter=cid)
+                            _add(errors, findings, "schema_missing_field", f"{cwhere}.{key} is required.", chapter=cid_ref)
                         else:
                             _check_number(card.get(key), cwhere, key, findings, errors, positive=True)
                     if "at" in card and dur_ok:
                         _check_cue_time(card["at"], cwhere, "at", cdur, findings, errors)
                     if "alt" in card and not isinstance(card["alt"], str):
-                        _add(errors, findings, "schema_invalid_type", f"{cwhere}.alt must be a string.", chapter=cid)
+                        _add(errors, findings, "schema_invalid_type", f"{cwhere}.alt must be a string.", chapter=cid_ref)
             if "callout" in chapter:
                 callout = chapter["callout"]
                 cwhere = f"{where}.callout"
@@ -467,14 +473,14 @@ def validate_plan(plan, prep_duration=None, assets_dir=None, safe_zoom_max=None)
                 else:
                     for key in sorted(set(callout) - {"text", "left", "top", "width", "at", "accent"}):
                         _add(errors, findings, "schema_unknown_field",
-                             f"{cwhere} has unknown field {key!r}.", chapter=cid, field=key)
+                             f"{cwhere} has unknown field {key!r}.", chapter=cid_ref, field=key)
                     if not _check_text(callout.get("text"), cwhere, findings, errors):
                         pass
                     elif "accent" in callout:
                         _check_accent(callout["text"], callout["accent"], cwhere, findings, errors)
                     for key in ("left", "top"):
                         if key not in callout:
-                            _add(errors, findings, "schema_missing_field", f"{cwhere}.{key} is required.", chapter=cid)
+                            _add(errors, findings, "schema_missing_field", f"{cwhere}.{key} is required.", chapter=cid_ref)
                         elif _check_number(callout.get(key), cwhere, key, findings, errors, minimum=0) and callout[key] < 0:
                             pass
                     if "width" in callout:
@@ -604,6 +610,9 @@ def validate_plan(plan, prep_duration=None, assets_dir=None, safe_zoom_max=None)
             for key in sorted(set(zoom) - {"start", "end", "scale"}):
                 _add(errors, findings, "schema_unknown_field", f"{where} has unknown field {key!r}.", field=key)
             start_ok = _check_number(zoom.get("start"), where, "start", findings, errors, minimum=0)
+            # Only a numeric start may ride along as finding time; a malformed
+            # value would break audit dedupe/sort instead of being reported.
+            zoom_time = float(zoom["start"]) if is_number(zoom.get("start")) else None
             scale = zoom.get("scale")
             scale_ok = _check_number(scale, where, "scale", findings, errors, positive=True)
             end_value = zoom.get("end")
@@ -635,15 +644,15 @@ def validate_plan(plan, prep_duration=None, assets_dir=None, safe_zoom_max=None)
                         time=float(end_value))
             if scale_ok:
                 if float(scale) <= 1.0 + 1e-9:
-                    add("zoom_scale_invalid", f"{where}.scale must be greater than 1.0.", time=zoom.get("start"))
+                    add("zoom_scale_invalid", f"{where}.scale must be greater than 1.0.", time=zoom_time)
                 if float(scale) > STYLE_MAX_ZOOM + 1e-9:
                     add("zoom_scale_above_style_max",
                         f"{where}.scale {scale} exceeds the {STYLE_MAX_ZOOM} style maximum.",
-                        time=zoom.get("start"))
+                        time=zoom_time)
                 if safe_zoom_max is not None and float(scale) > float(safe_zoom_max) + 1e-9:
                     add("zoom_exceeds_face_safe_limit",
                         f"{where}.scale {scale} exceeds the face-safe zoom limit {safe_zoom_max}.",
-                        time=zoom.get("start"), scale=float(scale), safe_zoom_max=float(safe_zoom_max))
+                        time=zoom_time, scale=float(scale), safe_zoom_max=float(safe_zoom_max))
             if start_ok and duration_ok and end_ok:
                 effective_end = float(end_value) if explicit_end else float(duration)
                 if busy_until is not None and float(zoom["start"]) < busy_until - 1e-6:
