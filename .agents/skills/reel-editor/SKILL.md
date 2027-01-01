@@ -53,9 +53,13 @@ and never required for `doctor` to report `ok: true`, packaging, or default
 tests.
 
 ```text
+python "<skill_dir>/scripts/reel.py" --version
 python "<skill_dir>/scripts/reel.py" doctor
 python "<skill_dir>/scripts/reel.py" setup
 ```
+Use `--version` to print the installed skill version and exit. It reads the
+version from this skill directory's `package.json` and does not run setup or
+check external tools.
 
 `doctor` includes a `next_steps` list with setup hints for missing or
 unsupported prerequisites; it is empty when `ok` is true. Its additive

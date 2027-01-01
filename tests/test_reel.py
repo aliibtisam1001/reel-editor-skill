@@ -26,6 +26,98 @@ package_spec.loader.exec_module(package_skill)
 
 
 class PortableSkillTests(unittest.TestCase):
+    def test_version_cli_reads_installed_skill_manifest(self):
+        result = subprocess.run(
+            [sys.executable, str(SKILL / "scripts/reel.py"), "--version"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.strip(), "reel-editor 1.0.4")
+        self.assertEqual(result.stderr, "")
+
+    def test_version_cli_uses_copied_skill_manifest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            copied_skill = Path(temp) / "standalone-skill"
+            shutil.copytree(SKILL, copied_skill)
+
+            manifest = copied_skill / "package.json"
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data["version"] = "9.8.7"
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+
+            result = subprocess.run(
+                [sys.executable, str(copied_skill / "scripts/reel.py"), "--version"],
+                cwd=temp,
+                capture_output=True,
+                text=True,
+            )
+
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stdout.strip(), "reel-editor 9.8.7")
+            self.assertEqual(result.stderr, "")
+
+    def test_version_cli_rejects_invalid_manifest_version(self):
+        with tempfile.TemporaryDirectory() as temp:
+            copied_skill = Path(temp) / "standalone-skill"
+            shutil.copytree(SKILL, copied_skill)
+
+            manifest = copied_skill / "package.json"
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data["version"] = "invalid"
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+
+            result = subprocess.run(
+                [sys.executable, str(copied_skill / "scripts/reel.py"), "--version"],
+                cwd=temp,
+                capture_output=True,
+                text=True,
+            )
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Invalid or missing version", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+
+    def test_version_cli_rejects_missing_manifest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            copied_skill = Path(temp) / "standalone-skill"
+            shutil.copytree(SKILL, copied_skill)
+            (copied_skill / "package.json").unlink()
+
+            result = subprocess.run(
+                [sys.executable, str(copied_skill / "scripts/reel.py"), "--version"],
+                cwd=temp,
+                capture_output=True,
+                text=True,
+            )
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Cannot read skill version", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+
+    def test_version_cli_rejects_malformed_manifest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            copied_skill = Path(temp) / "standalone-skill"
+            shutil.copytree(SKILL, copied_skill)
+            (copied_skill / "package.json").write_text(
+                "{invalid json",
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [sys.executable, str(copied_skill / "scripts/reel.py"), "--version"],
+                cwd=temp,
+                capture_output=True,
+                text=True,
+            )
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Cannot read skill version", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+
+
     def doctor(self, *, present=("node", "ffmpeg", "ffprobe"), node_version="v22.19.0",
                cli="/opt/hyperframes/bin/hyperframes.mjs", bundle_error=None):
         tools = {name: f"/usr/bin/{name}" if name in present else None
