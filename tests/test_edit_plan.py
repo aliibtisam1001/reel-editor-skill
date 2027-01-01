@@ -725,6 +725,38 @@ class AuditTests(unittest.TestCase):
                     if "time" in finding:
                         self.assertIsInstance(finding["time"], (int, float))
 
+    def test_cli_audit_malformed_chapter_id_preserves_face_geometry_findings(self):
+        faces = framing.build_faces_document([{"time": 0.0, "faces": [
+            {"x": 400.0, "y": 380.0, "w": 100.0, "h": 100.0}
+        ]}], duration=12)
+        for chapter_id in ([], {"bad": "id"}, 7):
+            with self.subTest(chapter_id=chapter_id), tempfile.TemporaryDirectory() as temp:
+                work = make_work(Path(temp) / "work")
+                plan = base_plan()
+                plan["chapters"][0]["id"] = chapter_id
+                (work / "edit-plan.json").write_text(json.dumps(plan), encoding="utf-8")
+                (work / "faces.json").write_text(json.dumps(faces), encoding="utf-8")
+                result = subprocess.run(
+                    [sys.executable, str(SCRIPTS / "reel.py"), "audit", str(work), "--compact"],
+                    capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertFalse(json.loads(result.stdout)["ok"])
+                report = json.loads((work / "audit-report.json").read_text(encoding="utf-8"))
+                self.assertFalse(report["ok"])
+                self.assertIn("chapter_id_invalid", {f["code"] for f in report["findings"]})
+                geometry = report["geometry"]
+                self.assertEqual(set(geometry), {"checked", "source", "errors", "warnings", "findings"})
+                self.assertTrue(geometry["checked"])
+                hits = [f for f in geometry["findings"] if f["code"] == "top_graphic_overlaps_head"]
+                self.assertTrue(hits, geometry)
+                self.assertNotIn("chapter", hits[0])
+                for item in report["findings"]:
+                    if "chapter" in item:
+                        self.assertIsInstance(item["chapter"], str)
+                    if "time" in item:
+                        self.assertTrue(transcript_mod.is_number(item["time"]))
+
     def test_hand_authored_html_static_audit_findings(self):
         with tempfile.TemporaryDirectory() as temp:
             hf_app = Path(temp) / "hf_app"

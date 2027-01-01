@@ -147,6 +147,9 @@ def plan_graphic_boxes(plan):
         if not isinstance(chapter, dict):
             continue
         cid = chapter.get("id")
+        # Geometry findings use this reference too; keep invalid IDs out of
+        # metadata while validation reports the original malformed value.
+        cid = cid if isinstance(cid, str) else None
         cstart = _graphic_number(chapter.get("start", 0.0))
         cdur = _graphic_number(chapter.get("duration", 0.0))
         if cstart is None or cdur is None:
