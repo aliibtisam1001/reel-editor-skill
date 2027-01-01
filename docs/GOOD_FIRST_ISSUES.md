@@ -63,6 +63,7 @@ Acceptance criteria:
 | [#19 - Card/callout overlap warnings](https://github.com/aliibtisam1001/reel-editor-skill/issues/19) | Advisory [layout estimates](../.agents/skills/reel-editor/references/edit-plan.md#cards-and-callouts-over-captions) in the current source, independent of face data; visual review remains required | [#26](https://github.com/aliibtisam1001/reel-editor-skill/pull/26) |
 | [#27 - Malformed-caption audit crashes](https://github.com/aliibtisam1001/reel-editor-skill/issues/27) | [Audit guards](../.agents/skills/reel-editor/scripts/audit.py) preserve structured validation findings and CLI report writing for malformed captions, including transcript/face-data cases | [#28](https://github.com/aliibtisam1001/reel-editor-skill/pull/28) |
 | [#29 - Malformed-plan audit crashes with face data](https://github.com/aliibtisam1001/reel-editor-skill/issues/29) | Best-effort [geometry handling](../.agents/skills/reel-editor/scripts/audit.py) and [graphic estimates](../.agents/skills/reel-editor/scripts/plan_model.py) skip malformed entries while preserving validation errors, valid-element checks, and CLI report writing | [#30](https://github.com/aliibtisam1001/reel-editor-skill/pull/30) |
+| [#33 - Malformed finding-metadata audit crashes](https://github.com/aliibtisam1001/reel-editor-skill/issues/33) | [Typed chapter/time references](../.agents/skills/reel-editor/scripts/plan_model.py) prevent deduplication/sort crashes; [CLI regressions](../tests/test_edit_plan.py) cover malformed IDs and zoom starts, including face data, while retaining validation errors and geometry warnings | [#34](https://github.com/aliibtisam1001/reel-editor-skill/pull/34) |
 
 The macOS guide and demo walkthrough were submitted by
 [ShashankS1011](https://github.com/ShashankS1011). The doctor enhancement was
@@ -90,4 +91,7 @@ by [Mohamed2Elsherbiny](https://github.com/Mohamed2Elsherbiny) in
 [PR #30](https://github.com/aliibtisam1001/reel-editor-skill/pull/30),
 [PR #31](https://github.com/aliibtisam1001/reel-editor-skill/pull/31), and
 [PR #32](https://github.com/aliibtisam1001/reel-editor-skill/pull/32).
+The malformed finding-metadata fix was contributed by
+[Hasnain006-nain](https://github.com/Hasnain006-nain) in
+[PR #34](https://github.com/aliibtisam1001/reel-editor-skill/pull/34).
 Follow issue links for the latest status and discussion.

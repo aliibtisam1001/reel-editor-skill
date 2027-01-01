@@ -484,6 +484,12 @@ in [PR #32](https://github.com/aliibtisam1001/reel-editor-skill/pull/32).
 The [Ubuntu guide](docs/LINUX.md) records the contributor's CLI-only test of the
 public v1.0.4 ZIP, including reused tools/caches and the untested `apt` install.
 
+Completed contribution from [Hasnain006-nain](https://github.com/Hasnain006-nain):
+[#33 - Malformed chapter-ID and zoom-start audit crashes](https://github.com/aliibtisam1001/reel-editor-skill/issues/33)
+in [PR #34](https://github.com/aliibtisam1001/reel-editor-skill/pull/34).
+The current source keeps finding metadata safe for deduplication and sorting,
+including face-geometry warnings, with CLI regression coverage for report writing.
+
 The closing-cue validation fix, SRT import, runnable edit-plan example,
 card/callout overlap warnings, and audit crash fixes are available on `main`.
 The published v1.0.4 ZIP predates these runtime updates.
