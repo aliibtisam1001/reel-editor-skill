@@ -4,6 +4,9 @@ Pick an [open starter issue](https://github.com/aliibtisam1001/reel-editor-skill
 and comment there to coordinate work. Check the issue's current status before
 starting. The open Claude Code (#1) and Cursor (#2) tasks are labeled
 `good first issue` and available for volunteers.
+The `--version` starter task (#35) is assigned to
+[SAIKRISHNA1329](https://github.com/SAIKRISHNA1329). The larger SRT-export task
+(#36) is unassigned and labeled `enhancement` and `help wanted`.
 
 For a different idea, search
 [existing issues](https://github.com/aliibtisam1001/reel-editor-skill/issues)
@@ -37,6 +40,61 @@ Acceptance criteria:
 - Test explicit instruction loading and the complete sample render workflow.
 - Report results using the [compatibility checklist](AGENT_COMPATIBILITY.md), separating agent behavior from CLI-only checks.
 - Propose a small README correction if documented steps differ from observed behavior.
+
+### [#35 - Add a standalone --version command](https://github.com/aliibtisam1001/reel-editor-skill/issues/35)
+
+Status: **Assigned to [SAIKRISHNA1329](https://github.com/SAIKRISHNA1329)**.
+Coordinate with the contributor on the issue before starting related work.
+
+Scope: one small CLI enhancement, stdlib regressions, and concise usage docs.
+The proposed `python "<skill_dir>/scripts/reel.py" --version` command should
+identify the installed manifest version, without running prerequisite checks.
+
+Acceptance criteria:
+
+- Read the version from the `package.json` next to the installed `SKILL.md`; print one line such as `reel-editor 1.0.4` and exit 0 without a subcommand. List the option in `--help`.
+- Work from another directory and from a copied/extracted standalone skill outside the repository. Do not hardcode a version, use the repository-root manifest, run Git, or bump release numbers.
+- Launch no external tools, model checks, or network requests; create no project/report files or dependency installations. Normal Python bytecode caches are outside this contract. Preserve existing commands and report fields.
+- Return a concise nonzero error for missing, malformed, or invalid manifest version data, without a traceback or invented fallback version.
+- Add focused CLI tests using a temporary standalone copy with a changed test-only manifest version. Document usage in the portable skill/reference and README, follow the contributing checks, and disclose any skipped checks.
+
+Start in [reel.py](../.agents/skills/reel-editor/scripts/reel.py), the installed
+[package.json](../.agents/skills/reel-editor/package.json), and
+[test_reel.py](../tests/test_reel.py). A manifest version does not identify a
+Git commit or prove that a clone matches the published ZIP.
+
+## Larger follow-up tasks
+
+### [#36 - Export edit-plan captions as a portable SRT subtitle file](https://github.com/aliibtisam1001/reel-editor-skill/issues/36)
+
+Status: **Available; unassigned**. Labels: `enhancement`, `help wanted`.
+Comment on the issue before starting. This enhancement is broader than a first
+documentation change and is not labeled `good first issue`.
+
+Scope: add a caption sidecar export from an existing `edit-plan.json`, using
+only the installed skill and Python's standard library. The proposed command is:
+
+```sh
+python "<skill_dir>/scripts/reel.py" plan export-srt "<work_dir>" "<output.srt>"
+```
+
+Acceptance criteria:
+
+- Emit one numbered UTF-8 SRT cue per caption beat, preserving text, case, punctuation, and Unicode without adding HTML/accent/style markup.
+- Use deterministic `HH:MM:SS,mmm` timestamps with correct millisecond rounding and second/minute/hour carry; preserve gaps and cue order.
+- Reject empty/malformed captions, invalid/non-finite/negative/out-of-bounds times, non-increasing intervals, overlaps/out-of-order cues, and intervals that collapse after rounding. Return actionable errors without tracebacks or silently dropping cues.
+- Require an explicit `.srt` output path, refuse an existing target unless `--force` is given, and preserve the target on validation/write failure with staged/atomic writes. Leave the input plan and other project files untouched.
+- Return a small JSON success summary with output path and cue count, supporting `--compact` consistently with other plan commands. Keep existing command/report contracts unchanged.
+- Require no media, preparation/compile output, Node, FFmpeg, browser, network, or new Python packages. Transcription, caption invention, retiming, rendering, and HTML caption extraction are outside this task.
+- Add stdlib tests for Unicode/multiple cues, timestamp boundaries, invalid input, overwrite protection, write failure, and round-tripping through the existing SRT reader within the documented rounding tolerance. Use fictional captions and temporary files.
+- Document the example in the portable edit-plan guide, check an independently installed archive, and follow the contributing checks with honest coverage/skip reporting.
+
+Start in [reel.py](../.agents/skills/reel-editor/scripts/reel.py),
+[transcript.py](../.agents/skills/reel-editor/scripts/transcript.py),
+[plan_model.py](../.agents/skills/reel-editor/scripts/plan_model.py), and
+[test_edit_plan.py](../tests/test_edit_plan.py). Keep runtime code and required
+references inside `.agents/skills/reel-editor/`. This complements the completed
+SRT import in [#18](https://github.com/aliibtisam1001/reel-editor-skill/issues/18).
 
 ## Completed starter tasks
 

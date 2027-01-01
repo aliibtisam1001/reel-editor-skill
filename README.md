@@ -437,10 +437,19 @@ Open starter tasks include:
 
 - [#1: Verify the released ZIP in Claude Code](https://github.com/aliibtisam1001/reel-editor-skill/issues/1).
 - [#2: Verify the released ZIP in Cursor](https://github.com/aliibtisam1001/reel-editor-skill/issues/2).
+- [#35: Add a standalone `--version` command](https://github.com/aliibtisam1001/reel-editor-skill/issues/35) (assigned to [SAIKRISHNA1329](https://github.com/SAIKRISHNA1329)).
 
 These tasks are labeled `good first issue`. Follow the issue links
 for current status, or read the [starter-task page](docs/GOOD_FIRST_ISSUES.md) for
 scope, acceptance criteria, the existing compatibility tasks, and completed work.
+
+A larger enhancement labeled `enhancement` and `help wanted` is available:
+
+- [#36: Export edit-plan captions as an SRT subtitle file](https://github.com/aliibtisam1001/reel-editor-skill/issues/36) (unassigned).
+
+The `--version` and SRT-export commands are proposed additions. See the
+[task scopes and acceptance criteria](docs/GOOD_FIRST_ISSUES.md) and coordinate
+on the issue before starting; #35 already has a contributor.
 
 Completed contributions from [sajjalf23](https://github.com/sajjalf23):
 [#9 - Standalone paths with spaces and Unicode](https://github.com/aliibtisam1001/reel-editor-skill/issues/9)
