@@ -2,7 +2,9 @@
 
 Standard library only; media probing and FFmpeg calls stay in reel.py. Every
 cut lands on the 30 fps output frame grid. At 48 kHz one frame is exactly 1600
-audio samples, so the same frame selection cuts video and audio without drift.
+audio samples, so the same frame ranges cut video and audio without drift.
+Audio is trimmed with atrim/concat rather than aselect: FFmpeg 8.0 and 8.0.1
+ship a no-op aselect that would leave the soundtrack uncut.
 """
 
 import json
@@ -67,9 +69,24 @@ class CutList:
     def video_filter(self):
         return f"fps={FPS}:start_time=0,select='{self._expression()}',setpts=N/({FPS}*TB)"
 
-    def audio_filter(self):
-        return (f"{ALIGN_AUDIO},asetnsamples=n={SAMPLES_PER_FRAME},"
-                f"aselect='{self._expression()}',asetpts=N/SR/TB")
+    def audio_graph(self, src="0:a", dst="acut"):
+        """Return a filter_complex fragment that keeps the same frames as video_filter."""
+        align = f"[{src}]{ALIGN_AUDIO}"
+        if len(self.frames) == 1:
+            first, last = self.frames[0]
+            return (f"{align},atrim=start_sample={first * SAMPLES_PER_FRAME}:"
+                    f"end_sample={last * SAMPLES_PER_FRAME},asetpts=PTS-STARTPTS[{dst}]")
+        count = len(self.frames)
+        parts = [f"{align},asplit={count}" + "".join(f"[ac{i}]" for i in range(count))]
+        labels = []
+        for index, (first, last) in enumerate(self.frames):
+            parts.append(
+                f"[ac{index}]atrim=start_sample={first * SAMPLES_PER_FRAME}:"
+                f"end_sample={last * SAMPLES_PER_FRAME},asetpts=PTS-STARTPTS[ak{index}]"
+            )
+            labels.append(f"[ak{index}]")
+        parts.append("".join(labels) + f"concat=n={count}:v=0:a=1[{dst}]")
+        return ";".join(parts)
 
     def summary(self):
         return {

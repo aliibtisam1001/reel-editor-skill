@@ -227,6 +227,12 @@ class MediaTests(TempCase):
         self.assertAlmostEqual(prep["duration"], 5.22, delta=0.12)
         self.assertAlmostEqual(prep["duration"], prep["cuts"]["duration"], delta=0.06)
         self.assertEqual(prep["cuts"]["segments"], 3)
+        probe = json.loads(subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,duration",
+             "-of", "json", str(work / "hf_app/assets/source.mp4")],
+            check=True, capture_output=True, text=True).stdout)
+        durations = {stream["codec_type"]: float(stream["duration"]) for stream in probe["streams"]}
+        self.assertAlmostEqual(durations["audio"], durations["video"], delta=0.06)
         white, loud = self.frames(work / "hf_app/assets/source.mp4")
         self.assertAlmostEqual(len(white), len(loud), delta=2)
         edges = [[i for i in range(1, len(track)) if track[i] != track[i - 1]] for track in (white, loud)]
@@ -244,11 +250,21 @@ class MediaTests(TempCase):
         keep = [(i * 0.08, i * 0.08 + 0.04) for i in range(cuts.MAX_SEGMENTS)]
         cut_list = cuts.validate_cuts(document(*keep, duration=40))
         self.assertEqual(len(cut_list.frames), cuts.MAX_SEGMENTS)
+        output = self.root / "many.mp4"
         result = subprocess.run(
-            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=16x16:r=30:d=40",
-             "-f", "lavfi", "-i", "anullsrc=d=40", "-vf", cut_list.video_filter(),
-             "-af", cut_list.audio_filter(), "-f", "null", "-"], capture_output=True, text=True)
+            ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=s=16x16:r=30:d=40",
+             "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=40",
+             "-filter_complex",
+             f"[0:v]{cut_list.video_filter()}[v];{cut_list.audio_graph('1:a', 'a')}",
+             "-map", "[v]", "-map", "[a]", str(output)], capture_output=True, text=True)
         self.assertEqual((result.returncode, result.stderr), (0, ""))
+        probe = json.loads(subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,duration",
+             "-of", "json", str(output)],
+            check=True, capture_output=True, text=True).stdout)
+        durations = {stream["codec_type"]: float(stream["duration"]) for stream in probe["streams"]}
+        self.assertAlmostEqual(durations["video"], 20, delta=0.12)
+        self.assertAlmostEqual(durations["audio"], durations["video"], delta=0.06)
 
     def test_no_long_pause_keeps_whole_video(self):
         _, report = self.plan(self.clip(silences=()))
