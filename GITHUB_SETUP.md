@@ -70,7 +70,7 @@ Local browser/render checks are documented in README.md and CONTRIBUTING.md.
 
 ## Publish a release
 
-The current release is **v1.0.4**; the first release remains v1.0.0.
+The current release is **v1.0.5**; the first release remains v1.0.0.
 Keep the root and installed-skill package versions and lockfile metadata in sync,
 then run the regression suite and build the archive:
 
@@ -79,18 +79,24 @@ python -m unittest discover -s tests -v
 python scripts/package_skill.py
 ```
 
-Check the ZIP in an independent installation, commit/push the release changes,
-and wait for all Tests jobs on that commit to pass. Create a GitHub release tagged
-`v1.0.4` at that exact validated commit, titled **Reel Editor Skill v1.0.4**, and
-attach `dist/reel-editor-skill-1.0.4.zip`.
+Check the ZIP in an independent installation, push the release branch, and open
+a pull request. Merge after review and passing checks, then wait for all Tests
+jobs on the merged commit to pass. Create a GitHub release tagged `v1.0.5` at
+that exact validated commit, titled **Reel Editor Skill v1.0.5**, and attach
+`dist/reel-editor-skill-1.0.5.zip`.
 
 The archive contains one `reel-editor/` skill folder and excludes dependencies,
 private footage, working files, and caches. Verify the public download's checksum
 against the tested archive and update active installation links for each release.
 Preserve older release assets and version-specific test records.
 
-The v1.0.4 release adds preparation/render progress, optional declarative edit
-plans and compilation/audit, optional face-aware framing and geometry checks,
+The v1.0.5 release adds SRT import/export, a standalone version command,
+malformed-plan validation/audit fixes, card/caption overlap warnings, and a
+portable runnable edit-plan example. It also includes rollback regression
+coverage and a repository-level Ubuntu setup guide.
+
+The earlier v1.0.4 release added preparation/render progress, optional declarative
+edit plans and compilation/audit, optional face-aware framing and geometry checks,
 and the repository-level spoken-edit eval harness. It includes compiler path
 containment, reserved player/caption chapter ids, and regression coverage.
 Windows and Linux CI both provide the speech tool to run the complete suite.

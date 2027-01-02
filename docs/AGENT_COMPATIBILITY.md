@@ -14,7 +14,7 @@ not establish that the agent discovers the skill or can author an edit.
 
 ## 2. Install independently
 
-- [ ] Download the [released skill ZIP](https://github.com/aliibtisam1001/reel-editor-skill/releases/download/v1.0.4/reel-editor-skill-1.0.4.zip) into a new folder.
+- [ ] Download the [released skill ZIP](https://github.com/aliibtisam1001/reel-editor-skill/releases/download/v1.0.5/reel-editor-skill-1.0.5.zip) into a new folder.
 - [ ] Copy the complete `reel-editor/` directory into the agent's documented skill location.
 - [ ] Keep `SKILL.md`, scripts, references, resources, manifests, and licenses together.
 - [ ] Use a separate video workspace without the original repository or other reel projects.

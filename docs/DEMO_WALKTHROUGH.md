@@ -4,7 +4,7 @@ This guide reproduces the bundled sample from the public skill ZIP. The sample l
 
 ## Before you start
 
-Install Python 3.10 or newer, Node.js 22.19 or newer, and FFmpeg with FFprobe on PATH. Download the [v1.0.4 skill ZIP](https://github.com/aliibtisam1001/reel-editor-skill/releases/download/v1.0.4/reel-editor-skill-1.0.4.zip) and extract it. The ZIP contains a `reel-editor/` folder. Confirm that `SKILL.md` sits directly inside that folder.
+Install Python 3.10 or newer, Node.js 22.19 or newer, and FFmpeg with FFprobe on PATH. Download the [v1.0.5 skill ZIP](https://github.com/aliibtisam1001/reel-editor-skill/releases/download/v1.0.5/reel-editor-skill-1.0.5.zip) and extract it. The ZIP contains a `reel-editor/` folder. Confirm that `SKILL.md` sits directly inside that folder.
 
 In the commands below, replace `<skill_dir>` with the absolute path to the extracted `reel-editor/` folder. Replace `<work_dir>` and `<output.mp4>` with new absolute paths in a workspace you can write to. Keep each path in quotes when it contains spaces. If your system uses `python3`, substitute it for `python` throughout this guide.
 

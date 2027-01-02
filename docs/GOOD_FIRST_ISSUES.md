@@ -4,9 +4,9 @@ Pick an [open starter issue](https://github.com/aliibtisam1001/reel-editor-skill
 and comment there to coordinate work. Check the issue's current status before
 starting. The open Claude Code (#1) and Cursor (#2) tasks are labeled
 `good first issue` and available for volunteers.
-The standalone version task (#35) and SRT-export task (#36) are complete in
-current `main`, through PRs #37 and #38. The published v1.0.4 ZIP predates
-both additions; use a clone or build an archive from current source.
+The standalone version task (#35) and SRT-export task (#36) were completed
+through PRs #37 and #38 and are included in the
+[v1.0.5 release](https://github.com/aliibtisam1001/reel-editor-skill/releases/tag/v1.0.5).
 
 For a different idea, search
 [existing issues](https://github.com/aliibtisam1001/reel-editor-skill/issues)

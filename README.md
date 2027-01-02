@@ -8,12 +8,14 @@ animated titles, short captions, highlighted words, lists, and graphics.
 The agent understands the speech and writes the edit. The Python helper prepares
 the footage, checks the layout, and renders the MP4.
 
-**[Download the v1.0.4 skill ZIP](https://github.com/aliibtisam1001/reel-editor-skill/releases/download/v1.0.4/reel-editor-skill-1.0.4.zip)** (~222 KB) · [Release notes](https://github.com/aliibtisam1001/reel-editor-skill/releases/tag/v1.0.4)
+**[Download the v1.0.5 skill ZIP](https://github.com/aliibtisam1001/reel-editor-skill/releases/download/v1.0.5/reel-editor-skill-1.0.5.zip)** (~229 KB) · [Release notes](https://github.com/aliibtisam1001/reel-editor-skill/releases/tag/v1.0.5)
 
 Extract the ZIP and follow the [standalone skill setup](#option-b-install-it-as-a-skill-in-another-agent) below.
 
-v1.0.4 adds preparation/render progress, optional JSON edit plans with compilation
-and audit, and optional face-aware framing and geometry checks.
+v1.0.5 adds plain-text SRT import/export, a standalone version command, safer
+malformed-plan checks, caption/card overlap warnings, and a runnable edit-plan
+example. Speech-timed motion, preparation/render progress, and optional face-aware
+framing remain included.
 
 **Output target:** 1080 x 1920, 30 fps, speech near -14 LUFS.
 
@@ -57,7 +59,7 @@ python .agents/skills/reel-editor/scripts/reel.py doctor
 
 Use `--version` to print the installed skill version and exit. It reads the
 version from the skill directory's `package.json` without checking external tools.
-This command is available on `main`; the published v1.0.4 skill ZIP predates it.
+This command is included in v1.0.5 and newer.
 
 If you downloaded the repository as a ZIP, extract it, open a terminal inside
 the extracted repository folder, and run:
@@ -86,7 +88,7 @@ For Windows, use your video's full Windows path inside the quotes.
 
 ### Option B: Install it as a skill in another agent
 
-1. Download the [v1.0.4 skill ZIP](https://github.com/aliibtisam1001/reel-editor-skill/releases/download/v1.0.4/reel-editor-skill-1.0.4.zip), extract it, and copy the included `reel-editor/` folder
+1. Download the [v1.0.5 skill ZIP](https://github.com/aliibtisam1001/reel-editor-skill/releases/download/v1.0.5/reel-editor-skill-1.0.5.zip), extract it, and copy the included `reel-editor/` folder
    into your agent's skill location. If using a clone instead, copy
    `.agents/skills/reel-editor/`. Copy the entire folder, including `SKILL.md`,
    `scripts/`, `references/`, `resources/`, `LICENSE`, `package.json`, and
@@ -142,7 +144,25 @@ access; subsequent edits use the installed local assets and tools.
 
 ### Tested standalone installation
 
-**v1.0.4 ZIP check:** The exact 39-file ZIP passed installation in a new Windows
+**v1.0.5 ZIP check:** The exact 40-file ZIP passed installation in an
+independent Windows project folder with an empty npm cache. `setup` installed
+Hyperframes 0.10.65 inside the extracted skill, and `doctor` reported `ok: true`
+with no next steps. `--version` printed `reel-editor 1.0.5`, and SRT caption
+export passed with an empty PATH, without Node or FFmpeg.
+
+The bundled silent sample passed browser verification with zero lint, runtime,
+or layout errors and all 25 contrast checks passing. Its contact sheet was
+inspected, and it rendered at 1080 x 1920, 30 fps, for 12 seconds. All 110 local
+regression tests passed with zero skips.
+
+This check reused installed Python 3.12.10, Node.js 26.13.1, FFmpeg/FFprobe 9.1,
+and Google Chrome selected with `HYPERFRAMES_BROWSER_PATH`. Hyperframes
+configuration/cache and npm cache were separate from the normal profile.
+This was not a fresh OS or another agent's discovery test. Automatic browser
+download, a new spoken edit, optional ASR, and actual OpenCV face detection
+were not retested for v1.0.5.
+
+**Earlier v1.0.4 ZIP check:** The exact 39-file ZIP passed installation in a new Windows
 project folder outside this repository, with an empty npm cache. `setup`
 installed the pinned skill-local CLI, and `doctor` reported ready. The test used
 separate Hyperframes configuration/cache directories and preserved the normal
@@ -260,11 +280,11 @@ python "<skill_dir>/scripts/reel.py" compile "<work_dir>" --compact
 python "<skill_dir>/scripts/reel.py" audit "<work_dir>" --transcript "<transcript>" --compact
 ```
 
-On `main`, `--transcript` also accepts plain-text `.srt` files. Cue boundaries
-are preserved; timings within split cues are estimates. See the
+Starting with v1.0.5, `--transcript` also accepts plain-text `.srt` files. Cue
+boundaries are preserved; timings within split cues are estimates. See the
 [SRT example and format](.agents/skills/reel-editor/references/timed-transcript.md#plain-text-srt).
 
-On `main`, export caption beats from an existing plan as a UTF-8 subtitle
+Starting with v1.0.5, export caption beats from an existing plan as a UTF-8 subtitle
 sidecar without preparing or rendering media:
 
 ```sh
@@ -275,10 +295,10 @@ The command requires an existing output directory and protects an existing file
 unless `--force` is given. It validates captions and timing before writing;
 timestamps round to the nearest millisecond, with half milliseconds rounding up.
 It needs only Python. See the [SRT export guide](.agents/skills/reel-editor/references/edit-plan.md#export-a-subtitle-sidecar)
-for validation and filesystem limits. This export command is not in the published
-v1.0.4 ZIP; use a clone or build a new archive from `main`.
+for validation and filesystem limits. The export command is included in the
+v1.0.5 skill ZIP.
 
-For a complete edit on `main` without supplying footage, follow the
+For a complete edit in v1.0.5 or newer without supplying footage, follow the
 [12-second walkthrough](.agents/skills/reel-editor/references/edit-plan.md#try-a-12-second-edit)
 with the [example plan](.agents/skills/reel-editor/resources/examples/minimal-edit-plan.json).
 It uses an FFmpeg-drawn square and fictional captions.
@@ -525,8 +545,7 @@ in [PR #38](https://github.com/aliibtisam1001/reel-editor-skill/pull/38).
 
 The closing-cue validation fix, SRT import/export, runnable edit-plan example,
 standalone `--version`, card/callout overlap warnings, and audit crash fixes
-are available on `main`.
-The published v1.0.4 ZIP predates these runtime updates.
+are included in the v1.0.5 skill ZIP. Older release assets remain unchanged.
 
 Build an installable skill archive with:
 
@@ -534,7 +553,7 @@ Build an installable skill archive with:
 python scripts/package_skill.py
 ```
 
-This writes `dist/reel-editor-skill-1.0.4.zip`, containing the `reel-editor/`
+This writes `dist/reel-editor-skill-1.0.5.zip`, containing the `reel-editor/`
 skill folder with instructions, scripts, local assets, manifests, and licenses.
 Dependencies, personal media, caches, and test work are excluded. Extract it
 into a supported agent's skill location, then run its `setup` command. The

@@ -1,6 +1,6 @@
 {
   "name": "reel-editor-skill",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "description": "Portable AI-agent skill for turning talking-head videos into captioned vertical reels with speech-timed zooms and animations.",
   "license": "MIT",
