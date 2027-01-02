@@ -51,14 +51,21 @@ Clone the repository:
 git clone "https://github.com/aliibtisam1001/reel-editor-skill.git"
 cd reel-editor-skill
 npm install
-python3 .agents/skills/reel-editor/scripts/reel.py --version
-python3 .agents/skills/reel-editor/scripts/reel.py doctor
+python .agents/skills/reel-editor/scripts/reel.py --version
+python .agents/skills/reel-editor/scripts/reel.py doctor
 ```
 
-Use `--version` to print the installed skill version and exit. The version is read dynamically from the skill directory's `package.json`.
+Use `--version` to print the installed skill version and exit. It reads the
+version from the skill directory's `package.json` without checking external tools.
 
 If you downloaded the repository as a ZIP, extract it, open a terminal inside
-the extracted repository folder, and run the last two commands.
+the extracted repository folder, and run:
+
+```sh
+npm install
+python .agents/skills/reel-editor/scripts/reel.py --version
+python .agents/skills/reel-editor/scripts/reel.py doctor
+```
 
 Check that `doctor` reports `"ok": true`. `doctor` also includes a `next_steps`
 list with setup hints for missing or unsupported Node.js, FFmpeg, FFprobe, the
