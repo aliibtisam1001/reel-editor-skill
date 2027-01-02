@@ -31,7 +31,7 @@ command -v python3.12 node npm ffmpeg ffprobe
 
 Substitute `python3.12` for `python` in the commands in the main README. If a command is not found, check that the `brew shellenv` line matches `brew --prefix` and that you opened a new terminal after adding it.
 
-Then download and extract the [v1.0.4 standalone ZIP](https://github.com/aliibtisam1001/reel-editor-skill/releases/download/v1.0.4/reel-editor-skill-1.0.4.zip) outside any repository checkout and follow the main README, using new absolute paths for the sample workspace and render output:
+Then download and extract the [v1.0.5 standalone ZIP](https://github.com/aliibtisam1001/reel-editor-skill/releases/download/v1.0.5/reel-editor-skill-1.0.5.zip) outside any repository checkout and follow the main README, using new absolute paths for the sample workspace and render output:
 
 ```sh
 python3.12 "<extracted-folder>/reel-editor/scripts/reel.py" setup
@@ -41,8 +41,8 @@ python3.12 "<extracted-folder>/reel-editor/scripts/reel.py" verify "<new-sample-
 python3.12 "<extracted-folder>/reel-editor/scripts/reel.py" render "<new-sample-workspace>" "<new-output>.mp4"
 ```
 
-The installation steps above now use v1.0.4. The recorded macOS test below used
-v1.0.0; it has not been rerun on macOS for v1.0.4.
+The installation steps above now use v1.0.5. The recorded macOS test below used
+v1.0.0; it has not been rerun on macOS for v1.0.5.
 
 ## Tested environment (2026-12-26)
 

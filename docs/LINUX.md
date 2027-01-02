@@ -24,7 +24,7 @@ command -v python3 node npm ffmpeg ffprobe
 
 Python must be 3.10 or newer and Node.js must be 22.19 or newer. Both `ffmpeg` and `ffprobe` must be on `PATH`. This guide uses `python3`; substitute `python` if that is the command on your system.
 
-Then download and extract the [v1.0.4 standalone ZIP](https://github.com/aliibtisam1001/reel-editor-skill/releases/download/v1.0.4/reel-editor-skill-1.0.4.zip) outside any repository checkout and follow the main README, using new absolute paths for the sample workspace and render output:
+Then download and extract the [v1.0.5 standalone ZIP](https://github.com/aliibtisam1001/reel-editor-skill/releases/download/v1.0.5/reel-editor-skill-1.0.5.zip) outside any repository checkout and follow the main README, using new absolute paths for the sample workspace and render output:
 
 ```sh
 python3 "<extracted-folder>/reel-editor/scripts/reel.py" setup
@@ -35,6 +35,10 @@ python3 "<extracted-folder>/reel-editor/scripts/reel.py" render "<new-sample-wor
 ```
 
 `setup` installs the pinned HyperFrames CLI inside the extracted `reel-editor/` folder. The first `verify` or `render` downloads a Chrome headless shell into `~/.cache/hyperframes/chrome`; no system Chrome is required. Initial dependency and browser downloads need internet access.
+
+The installation link above now uses v1.0.5. The contributor's recorded Ubuntu
+CLI test below used v1.0.4; that standalone Ubuntu test has not been rerun for
+v1.0.5.
 
 ## Tested environment (2026-12-29)
 
