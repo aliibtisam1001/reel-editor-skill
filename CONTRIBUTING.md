@@ -19,6 +19,14 @@ agent test, follow the [compatibility checklist](docs/AGENT_COMPATIBILITY.md).
 Report failures and untested capabilities as clearly as successes. There is no
 requirement to add a feature to contribute a useful compatibility report.
 
+## Branch and pull-request workflow
+
+Keep `main` stable. Create a dedicated branch for each change, push that branch
+to your fork (or the repository if you have access), and open a pull request.
+Review and passing checks are required before merging. Do not push changes
+directly to `main`. Maintainer corrections to a contribution should use its
+existing PR branch when possible, preserving the original discussion and credit.
+
 ## Development checks
 
 Use Python 3.10+ and Node.js 22.19+. Run `npm ci` for the pinned CLI, then:

@@ -57,6 +57,7 @@ python .agents/skills/reel-editor/scripts/reel.py doctor
 
 Use `--version` to print the installed skill version and exit. It reads the
 version from the skill directory's `package.json` without checking external tools.
+This command is available on `main`; the published v1.0.4 skill ZIP predates it.
 
 If you downloaded the repository as a ZIP, extract it, open a terminal inside
 the extracted repository folder, and run:
@@ -263,6 +264,20 @@ On `main`, `--transcript` also accepts plain-text `.srt` files. Cue boundaries
 are preserved; timings within split cues are estimates. See the
 [SRT example and format](.agents/skills/reel-editor/references/timed-transcript.md#plain-text-srt).
 
+On `main`, export caption beats from an existing plan as a UTF-8 subtitle
+sidecar without preparing or rendering media:
+
+```sh
+python "<skill_dir>/scripts/reel.py" plan export-srt "<work_dir>" "<output.srt>" --compact
+```
+
+The command requires an existing output directory and protects an existing file
+unless `--force` is given. It validates captions and timing before writing;
+timestamps round to the nearest millisecond, with half milliseconds rounding up.
+It needs only Python. See the [SRT export guide](.agents/skills/reel-editor/references/edit-plan.md#export-a-subtitle-sidecar)
+for validation and filesystem limits. This export command is not in the published
+v1.0.4 ZIP; use a clone or build a new archive from `main`.
+
 For a complete edit on `main` without supplying footage, follow the
 [12-second walkthrough](.agents/skills/reel-editor/references/edit-plan.md#try-a-12-second-edit)
 with the [example plan](.agents/skills/reel-editor/resources/examples/minimal-edit-plan.json).
@@ -447,19 +462,10 @@ Open starter tasks include:
 
 - [#1: Verify the released ZIP in Claude Code](https://github.com/aliibtisam1001/reel-editor-skill/issues/1).
 - [#2: Verify the released ZIP in Cursor](https://github.com/aliibtisam1001/reel-editor-skill/issues/2).
-- [#35: Add a standalone `--version` command](https://github.com/aliibtisam1001/reel-editor-skill/issues/35) (assigned to [SAIKRISHNA1329](https://github.com/SAIKRISHNA1329)).
 
 These tasks are labeled `good first issue`. Follow the issue links
 for current status, or read the [starter-task page](docs/GOOD_FIRST_ISSUES.md) for
 scope, acceptance criteria, the existing compatibility tasks, and completed work.
-
-A larger enhancement labeled `enhancement` and `help wanted` is available:
-
-- [#36: Export edit-plan captions as an SRT subtitle file](https://github.com/aliibtisam1001/reel-editor-skill/issues/36) (unassigned).
-
-The SRT-export command is a proposed addition. See the
-[task scopes and acceptance criteria](docs/GOOD_FIRST_ISSUES.md) and coordinate
-on the issue before starting; #35 covers the standalone `--version` command.
 
 Completed contributions from [sajjalf23](https://github.com/sajjalf23):
 [#9 - Standalone paths with spaces and Unicode](https://github.com/aliibtisam1001/reel-editor-skill/issues/9)
@@ -509,8 +515,17 @@ in [PR #34](https://github.com/aliibtisam1001/reel-editor-skill/pull/34).
 The current source keeps finding metadata safe for deduplication and sorting,
 including face-geometry warnings, with CLI regression coverage for report writing.
 
-The closing-cue validation fix, SRT import, runnable edit-plan example,
-card/callout overlap warnings, and audit crash fixes are available on `main`.
+Completed contribution from [SAIKRISHNA1329](https://github.com/SAIKRISHNA1329):
+[#35 - Standalone installed-skill version](https://github.com/aliibtisam1001/reel-editor-skill/issues/35)
+in [PR #37](https://github.com/aliibtisam1001/reel-editor-skill/pull/37).
+
+Completed contribution from [nandu-p](https://github.com/nandu-p):
+[#36 - Portable SRT caption export](https://github.com/aliibtisam1001/reel-editor-skill/issues/36)
+in [PR #38](https://github.com/aliibtisam1001/reel-editor-skill/pull/38).
+
+The closing-cue validation fix, SRT import/export, runnable edit-plan example,
+standalone `--version`, card/callout overlap warnings, and audit crash fixes
+are available on `main`.
 The published v1.0.4 ZIP predates these runtime updates.
 
 Build an installable skill archive with:

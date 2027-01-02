@@ -3,6 +3,10 @@
 For video editing, read `.agents/skills/reel-editor/SKILL.md` and its two linked
 references. That directory is the complete, portable skill; keep it self-contained.
 
+Keep `main` stable. Make changes on a dedicated branch and open a pull request.
+Merge through the PR after review and passing checks; do not push changes directly
+to `main`. Contributor fixes should stay on their existing PR branch when possible.
+
 Run `python .agents/skills/reel-editor/scripts/reel.py doctor` to check local setup.
 Use the helper for preparation, samples, validation, and rendering. Keep user media
 and generated work in ignored directories. Never commit personal footage,
