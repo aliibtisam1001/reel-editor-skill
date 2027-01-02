@@ -51,11 +51,21 @@ Clone the repository:
 git clone "https://github.com/aliibtisam1001/reel-editor-skill.git"
 cd reel-editor-skill
 npm install
+python .agents/skills/reel-editor/scripts/reel.py --version
 python .agents/skills/reel-editor/scripts/reel.py doctor
 ```
 
+Use `--version` to print the installed skill version and exit. It reads the
+version from the skill directory's `package.json` without checking external tools.
+
 If you downloaded the repository as a ZIP, extract it, open a terminal inside
-the extracted repository folder, and run the last two commands.
+the extracted repository folder, and run:
+
+```sh
+npm install
+python .agents/skills/reel-editor/scripts/reel.py --version
+python .agents/skills/reel-editor/scripts/reel.py doctor
+```
 
 Check that `doctor` reports `"ok": true`. `doctor` also includes a `next_steps`
 list with setup hints for missing or unsupported Node.js, FFmpeg, FFprobe, the
@@ -447,9 +457,9 @@ A larger enhancement labeled `enhancement` and `help wanted` is available:
 
 - [#36: Export edit-plan captions as an SRT subtitle file](https://github.com/aliibtisam1001/reel-editor-skill/issues/36) (unassigned).
 
-The `--version` and SRT-export commands are proposed additions. See the
+The SRT-export command is a proposed addition. See the
 [task scopes and acceptance criteria](docs/GOOD_FIRST_ISSUES.md) and coordinate
-on the issue before starting; #35 already has a contributor.
+on the issue before starting; #35 covers the standalone `--version` command.
 
 Completed contributions from [sajjalf23](https://github.com/sajjalf23):
 [#9 - Standalone paths with spaces and Unicode](https://github.com/aliibtisam1001/reel-editor-skill/issues/9)

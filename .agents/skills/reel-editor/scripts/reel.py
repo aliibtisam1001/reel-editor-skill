@@ -18,6 +18,25 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SKILL_ROOT = os.path.dirname(SCRIPT_DIR)
 RESOURCES_DIR = os.path.join(SKILL_ROOT, "resources")
 HYPERFRAMES_VERSION = "0.10.65"
+
+
+def get_skill_version():
+    """Read the installed skill version from its package manifest."""
+    manifest = Path(SKILL_ROOT) / "package.json"
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Cannot read skill version from {manifest}: {exc}") from None
+
+    version = data.get("version") if isinstance(data, dict) else None
+    if not isinstance(version, str) or not re.fullmatch(
+        r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?", version
+    ):
+        raise ValueError(f"Invalid or missing version in {manifest}")
+
+    return version
+
+
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
@@ -857,9 +876,12 @@ def _render(work_dir, output_mp4, compact, progress):
         raise RuntimeError("Rendered loudness differs from -14 LUFS by more than 1 LU; see render-report.json.")
 
 
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Prepare, check, and render portable vertical reels.")
-    commands = parser.add_subparsers(dest="command", required=True)
+    parser.add_argument("--version", action="store_true",
+                        help="Show the installed reel-editor version and exit.")
+    commands = parser.add_subparsers(dest="command")
     commands.add_parser("doctor", help="Check prerequisites and the installed skill.")
     commands.add_parser("setup", help="Install the pinned local Hyperframes CLI.")
     sample = commands.add_parser("sample", help="Create the silent demonstration.")
@@ -906,10 +928,16 @@ def main(argv=None):
         command.add_argument("--quiet", action="store_true",
                              help="Suppress stage/elapsed progress on stderr; keep errors and reports.")
     argv = sys.argv[1:] if argv is None else argv
-    if not argv:
+    args = parser.parse_args(argv)
+
+    if args.version:
+        print(f"reel-editor {get_skill_version()}")
+        return
+
+    if args.command is None:
         parser.print_help()
         return
-    args = parser.parse_args(argv)
+
     if args.command == "doctor":
         sys.exit(cmd_doctor())
     if args.command == "setup":
@@ -934,6 +962,7 @@ def main(argv=None):
         cmd_verify(args.work_dir, args.times, compact=args.compact)
     elif args.command == "render":
         cmd_render(args.work_dir, args.output_mp4, compact=args.compact, quiet=args.quiet)
+
 
 
 if __name__ == "__main__":
