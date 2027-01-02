@@ -6,6 +6,7 @@ audio samples, so the same frame ranges cut video and audio without drift.
 """
 
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -25,6 +26,15 @@ MAX_SEGMENTS = 500
 TOL_DURATION = 0.05
 ALIGN_AUDIO = f"aresample={SAMPLE_RATE}:async=1:first_pts=0"
 SILENCE_RE = re.compile(r"silence_(start|end):\s*(-?\d+(?:\.\d+)?(?:e[-+]?\d+)?)", re.IGNORECASE)
+
+
+def _is_frame_time(value):
+    # JSON integers can exceed float range, and finite seconds can still
+    # overflow when converted to the 30 fps frame grid.
+    try:
+        return is_number(value) and math.isfinite(value * FPS)
+    except OverflowError:
+        return False
 
 
 def _frame(seconds):
@@ -108,8 +118,8 @@ def validate_cuts(data, duration=None):
     if type(data.get("version")) is not int or data["version"] != 1:
         raise ValueError("Cuts version must be 1.")
     source_duration = data.get("source_duration")
-    if not is_number(source_duration) or source_duration <= 0:
-        raise ValueError("Cuts source_duration must be a finite positive number.")
+    if not _is_frame_time(source_duration) or source_duration <= 0:
+        raise ValueError("Cuts source_duration must be finite positive seconds representable at 30 fps.")
     if duration is not None and abs(source_duration - duration) > TOL_DURATION:
         raise ValueError(f"Cuts were planned for a {source_duration}s video, but this input is {duration}s.")
     keep = data.get("keep")
@@ -125,8 +135,8 @@ def validate_cuts(data, duration=None):
             raise ValueError(f"{where} must be an object.")
         _reject_unknown(segment, ("start", "end"), where)
         start, end = segment.get("start"), segment.get("end")
-        if not is_number(start) or not is_number(end) or start < 0:
-            raise ValueError(f"{where} start/end must be finite non-negative seconds.")
+        if not _is_frame_time(start) or not _is_frame_time(end) or start < 0:
+            raise ValueError(f"{where} start/end must be finite non-negative seconds representable at 30 fps.")
         if end <= start:
             raise ValueError(f"{where} must end after it starts.")
         if start < previous_end:

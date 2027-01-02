@@ -175,6 +175,23 @@ class RetimeTests(TempCase):
                 cuts.retime_transcript(self.cuts, self.write("in.txt", content), self.root / output)
             self.assertFalse((self.root / output).exists())
 
+    def test_cli_rejects_unrepresentable_cut_times_without_tracebacks(self):
+        source = self.write("in.txt", "0 - 1  Fictional caption\n")
+        output = self.write("out.txt", "existing transcript")
+        cases = (
+            document((0, 1), duration=10 ** 500),
+            document((0, 1e308), duration=1e308),
+            document((0, 10 ** 500)),
+        )
+        for data in cases:
+            with self.subTest(duration=str(data["source_duration"])[:20]):
+                self.cuts.write_text(json.dumps(data), encoding="utf-8")
+                result = self.cli("cuts", "retime", self.cuts, source, output, "--force")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("finite", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(output.read_text(encoding="utf-8"), "existing transcript")
+
     def test_cli_needs_no_media_tools(self):
         source = self.write("in.txt", "4 - 5  Hello\n")
         result = self.cli("cuts", "retime", self.cuts, source, self.root / "out.txt", "--compact")
@@ -288,6 +305,16 @@ class MediaTests(TempCase):
         _, prep = self.prepare(video, self.write("cuts.json", document((1, 2), (5, 6))))
         self.assertFalse(prep["has_audio"])
         self.assertAlmostEqual(prep["duration"], 2, delta=0.01)
+
+    def test_cut_audio_temp_preserves_existing_work_files(self):
+        video = self.clip()
+        work = self.root / "work"
+        work.mkdir()
+        existing = work / "cut_audio_tmp.wav"
+        existing.write_bytes(b"existing user audio")
+        self.prepare(video, self.write("cuts.json", document((1, 2), (5, 6))))
+        self.assertEqual(existing.read_bytes(), b"existing user audio")
+        self.assertEqual(list(work.glob(".reel-cut-audio-*")), [])
 
     def test_invalid_cuts_do_not_create_a_project(self):
         video = self.clip()

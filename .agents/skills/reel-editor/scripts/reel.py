@@ -10,6 +10,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import wave
@@ -596,7 +597,10 @@ def _prepare(raw_video, work_dir, compact, progress, framing="center", face_boxe
         ffmpeg_cmd = ["ffmpeg", "-y", "-i", raw_abs]
         audio_source = raw_abs
         if cut_list and meta["has_audio"]:
-            cut_wav = os.path.join(work_abs, "cut_audio_tmp.wav")
+            with tempfile.NamedTemporaryFile(
+                dir=work_abs, prefix=".reel-cut-audio-", suffix=".wav", delete=False
+            ) as staged_audio:
+                cut_wav = staged_audio.name
             write_cut_audio(raw_abs, cut_list, cut_wav)
             audio_source = cut_wav
             ffmpeg_cmd.extend(["-i", cut_wav, "-map", "0:v:0", "-map", "1:a:0"])
