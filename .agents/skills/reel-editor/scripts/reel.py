@@ -10,6 +10,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import wave
@@ -42,6 +43,7 @@ if SCRIPT_DIR not in sys.path:
 
 import audit as audit_mod
 import compiler as compiler_mod
+import cuts as cuts_mod
 import framing as framing_mod
 import plan_model
 
@@ -62,9 +64,10 @@ def validate_bundle():
     missing = [p for p in required if not os.path.isfile(os.path.join(RESOURCES_DIR, p))]
     for rel in (
         "LICENSE", "references/edit-plan.md", "references/face-framing.md",
+        "references/silence-cuts.md",
         "scripts/reel.py", "scripts/plan_model.py", "scripts/transcript.py",
         "scripts/compiler.py", "scripts/audit.py", "scripts/html_parse.py",
-        "scripts/framing.py",
+        "scripts/framing.py", "scripts/cuts.py",
     ):
         if not os.path.isfile(os.path.join(SKILL_ROOT, rel)):
             missing.append(rel)
@@ -310,10 +313,40 @@ def probe_media(path):
     }
 
 
-def normalization_filter(source):
+def write_cut_audio(source, cut_list, wav_path):
+    """Write a 48 kHz stereo WAV that keeps the same frames as the video cuts.
+
+    PCM is sliced in process so a long keep list never has to fit on the
+    Windows command line, and so FFmpeg 8.0's no-op aselect cannot leave the
+    soundtrack uncut.
+    """
+    proc = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", source, "-vn", "-map", "0:a:0",
+         "-af", cuts_mod.ALIGN_AUDIO, "-ac", "2", "-ar", str(cuts_mod.SAMPLE_RATE),
+         "-f", "s16le", "-"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    if proc.returncode != 0:
+        detail = proc.stderr.decode("utf-8", "replace").strip() or "ffmpeg failed"
+        raise RuntimeError(f"Could not decode audio for cuts: {detail}")
+    frame_bytes = cuts_mod.SAMPLES_PER_FRAME * 2 * 2
+    pcm = b"".join(proc.stdout[first * frame_bytes:last * frame_bytes]
+                   for first, last in cut_list.frames)
+    if not pcm:
+        raise RuntimeError("Cutting removed all audio samples.")
+    with wave.open(wav_path, "wb") as writer:
+        writer.setnchannels(2)
+        writer.setsampwidth(2)
+        writer.setframerate(cuts_mod.SAMPLE_RATE)
+        writer.writeframes(pcm)
+
+
+def normalization_filter(source, prefix=""):
     # Match the renderer's stereo output before measuring loudness. Otherwise
     # duplicating a normalized mono channel into stereo changes integrated LUFS.
-    target = "aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=11"
+    # An optional prefix (such as cuts) is measured and returned with the filter.
+    stereo = (prefix + "," if prefix else "") + "aformat=channel_layouts=stereo"
+    target = stereo + ",loudnorm=I=-14:TP=-1.5:LRA=11"
     measured = run_cmd([
         "ffmpeg", "-hide_banner", "-i", source, "-vn", "-map", "0:a:0",
         "-af", target + ":print_format=json", "-f", "null", "-",
@@ -327,7 +360,7 @@ def normalization_filter(source):
               "offset": "target_offset"}
     if not all(math.isfinite(float(data[key])) for key in fields.values()):
         # A track containing digital silence cannot be brought to -14 LUFS.
-        return "aformat=channel_layouts=stereo"
+        return stereo
     params = ":".join(f"{dest}={data[key]}" for dest, key in fields.items())
     return target + ":" + params + ":linear=true"
 
@@ -426,7 +459,7 @@ def _center_crop_even(width, height):
     return framing_mod._even_window(base["x"], base["y"], base["w"], base["h"], width, height)
 
 
-def _resolve_framing(work_abs, raw_abs, meta, mode, face_boxes, face_fps):
+def _resolve_framing(work_abs, raw_abs, meta, mode, face_boxes, face_fps, cut_list=None):
     """Validate supplied boxes or optionally detect faces, and plan the crop."""
     width, height = int(meta["width"]), int(meta["height"])
     if width <= 0 or height <= 0:
@@ -463,6 +496,12 @@ def _resolve_framing(work_abs, raw_abs, meta, mode, face_boxes, face_fps):
     elif face_fps is not None:
         framing_mod.detection_times(meta["duration"], float(face_fps))
 
+    duration = meta["duration"]
+    if cut_list is not None:
+        duration = cut_list.duration
+        if samples_source is not None:
+            samples_source = cut_list.retime_samples(samples_source)
+
     used_fallback = False
     envelope = None
     if mode == "auto":
@@ -485,7 +524,7 @@ def _resolve_framing(work_abs, raw_abs, meta, mode, face_boxes, face_fps):
             samples_canvas = framing_mod.source_to_canvas(samples_source, width, height, crop)
         faces_doc = framing_mod.build_faces_document(
             samples_canvas, detector=detector, fallback=used_fallback,
-            duration=meta["duration"], warnings=warnings,
+            duration=duration, warnings=warnings,
         )
     return crop, faces_doc, warnings, detected_details(detector, used_fallback, envelope)
 
@@ -495,13 +534,14 @@ def detected_details(detector, used_fallback, envelope=None):
 
 
 def cmd_prep(raw_video, work_dir, compact=False, quiet=False,
-             framing="center", face_boxes=None, face_fps=None):
+             framing="center", face_boxes=None, face_fps=None, cuts=None):
     with ProgressReporter("Preparation", quiet=quiet) as progress:
         _prepare(raw_video, work_dir, compact, progress,
-                 framing=framing, face_boxes=face_boxes, face_fps=face_fps)
+                 framing=framing, face_boxes=face_boxes, face_fps=face_fps, cuts=cuts)
 
 
-def _prepare(raw_video, work_dir, compact, progress, framing="center", face_boxes=None, face_fps=None):
+def _prepare(raw_video, work_dir, compact, progress, framing="center", face_boxes=None, face_fps=None,
+             cuts=None):
     raw_abs = os.path.abspath(raw_video)
     if not os.path.isfile(raw_abs):
         raise FileNotFoundError(f"Raw video not found: {raw_abs}")
@@ -510,6 +550,10 @@ def _prepare(raw_video, work_dir, compact, progress, framing="center", face_boxe
     hf_app = os.path.join(work_abs, "hf_app")
     if os.path.isdir(hf_app) and os.listdir(hf_app):
         raise FileExistsError(f"Use a new work directory; project already exists: {hf_app}")
+    cut_list = None
+    if cuts:
+        # Reject unusable cuts before creating a project that would block a retry.
+        cut_list = cuts_mod.load_cuts(cuts, duration=probe_media(raw_abs)["duration"])
     frames_dir = os.path.join(work_abs, "frames")
     os.makedirs(frames_dir, exist_ok=True)
     progress.stage("Staging local assets")
@@ -523,7 +567,7 @@ def _prepare(raw_video, work_dir, compact, progress, framing="center", face_boxe
 
     progress.stage("Resolving smart framing")
     crop, faces_doc, framing_warnings, framing_details = _resolve_framing(
-        work_abs, raw_abs, meta, framing, face_boxes, face_fps
+        work_abs, raw_abs, meta, framing, face_boxes, face_fps, cut_list
     )
     faces_json = None
     if faces_doc is not None:
@@ -531,7 +575,7 @@ def _prepare(raw_video, work_dir, compact, progress, framing="center", face_boxe
         framing_mod.write_json_atomic(faces_json, faces_doc)
 
     progress.stage("Normalizing footage and audio")
-    vf_parts = []
+    vf_parts = [cut_list.video_filter()] if cut_list else []
     if meta["is_hdr"]:
         vf_parts.extend([
             "zscale=t=linear:npl=100",
@@ -548,20 +592,35 @@ def _prepare(raw_video, work_dir, compact, progress, framing="center", face_boxe
     else:
         vf_parts.extend(["scale=1080:1920:force_original_aspect_ratio=increase", "crop=1080:1920", "setsar=1", "format=yuv420p"])
 
-    ffmpeg_cmd = [
-        "ffmpeg", "-y", "-i", raw_abs,
-        "-map", "0:v:0", "-map", "0:a:0?",
-        "-vf", ",".join(vf_parts),
-        "-r", "30",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-g", "30",
-        "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+faststart",
-    ]
-    if meta["has_audio"]:
-        ffmpeg_cmd.extend(["-af", normalization_filter(raw_abs), "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "192k"])
-    else:
-        ffmpeg_cmd.append("-an")
-    ffmpeg_cmd.append(source_mp4)
-    run_cmd(ffmpeg_cmd)
+    cut_wav = None
+    try:
+        ffmpeg_cmd = ["ffmpeg", "-y", "-i", raw_abs]
+        audio_source = raw_abs
+        if cut_list and meta["has_audio"]:
+            with tempfile.NamedTemporaryFile(
+                dir=work_abs, prefix=".reel-cut-audio-", suffix=".wav", delete=False
+            ) as staged_audio:
+                cut_wav = staged_audio.name
+            write_cut_audio(raw_abs, cut_list, cut_wav)
+            audio_source = cut_wav
+            ffmpeg_cmd.extend(["-i", cut_wav, "-map", "0:v:0", "-map", "1:a:0"])
+        else:
+            ffmpeg_cmd.extend(["-map", "0:v:0", "-map", "0:a:0?"])
+        ffmpeg_cmd.extend([
+            "-vf", ",".join(vf_parts),
+            "-r", "30",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-g", "30",
+            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+faststart",
+        ])
+        if meta["has_audio"]:
+            ffmpeg_cmd.extend(["-af", normalization_filter(audio_source), "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "192k"])
+        else:
+            ffmpeg_cmd.append("-an")
+        ffmpeg_cmd.append(source_mp4)
+        run_cmd(ffmpeg_cmd)
+    finally:
+        if cut_wav and os.path.isfile(cut_wav):
+            os.remove(cut_wav)
 
     norm_meta = probe_media(source_mp4)
     duration = norm_meta["duration"]
@@ -631,12 +690,15 @@ def _prepare(raw_video, work_dir, compact, progress, framing="center", face_boxe
         "framing": framing_report,
         "faces_json": faces_json,
         "starter_index_sha256": starter_index_sha256,
+        "cuts": dict(cut_list.summary(), keep=cut_list.segments) if cut_list else None,
         "next": "Author chapters and accurate timed captions; the starter currently contains footage only.",
     }
     brief = {key: summary[key] for key in (
         "hf_app", "duration", "has_audio", "grid_png", "measure_grid_png",
         "audio_mp3", "speech_timeline_txt",
     )}
+    if cut_list:
+        brief["cuts"] = cut_list.summary()
     emit_report(summary, Path(work_abs, "prep.json"), compact, brief)
 
 
@@ -708,6 +770,42 @@ def cmd_plan_export_srt(work_dir, output, force=False, compact=False):
     info = plan_model.plan_export_srt(work_dir, output, force=force)
     print(json.dumps(info, separators=(",", ":")) if compact else json.dumps(info, indent=2))
     return info
+
+
+def cmd_cuts_plan(raw_video, output, min_silence=cuts_mod.DEFAULT_MIN_SILENCE,
+                  padding=cuts_mod.DEFAULT_PADDING, noise_db=cuts_mod.DEFAULT_NOISE_DB,
+                  force=False, compact=False):
+    cuts_mod.check_settings(min_silence, padding, noise_db)
+    raw_abs = os.path.abspath(raw_video)
+    if not os.path.isfile(raw_abs):
+        raise FileNotFoundError(f"Raw video not found: {raw_abs}")
+    output = cuts_mod.check_output(output, (raw_abs,), force=force)
+    meta = probe_media(raw_abs)
+    if not meta["has_audio"]:
+        raise ValueError("The video has no audio track, so silences cannot be detected.")
+    # Detect after the same loudness normalization as prep; otherwise quiet
+    # recordings would be mistaken for silence.
+    proc = run_cmd([
+        "ffmpeg", "-hide_banner", "-nostats", "-i", raw_abs, "-vn", "-map", "0:a:0",
+        "-af", normalization_filter(raw_abs, cuts_mod.ALIGN_AUDIO)
+        + f",silencedetect=noise={noise_db}dB:d={min_silence}", "-f", "null", "-",
+    ])
+    silences = cuts_mod.parse_silences(proc.stderr, meta["duration"])
+    document = cuts_mod.propose_cuts(silences, meta["duration"], min_silence, padding, noise_db)
+    cut_list = cuts_mod.validate_cuts(document)
+    cuts_mod.write_output(output, json.dumps(document, indent=2) + "\n", force=force)
+    report = {"cuts_path": str(output), **cut_list.summary()}
+    if not compact:
+        report["keep"] = document["keep"]
+        report["next"] = "Review keep segments, then run prep with --cuts. Retime an existing transcript with cuts retime."
+    print(json.dumps(report, separators=(",", ":")) if compact else json.dumps(report, indent=2))
+    return report
+
+
+def cmd_cuts_retime(cuts, transcript, output, force=False, compact=False):
+    report = cuts_mod.retime_transcript(cuts, transcript, output, force=force)
+    print(json.dumps(report, separators=(",", ":")) if compact else json.dumps(report, indent=2))
+    return report
 
 
 def cmd_compile(work_dir, force=False, compact=False):
@@ -900,6 +998,25 @@ def main(argv=None):
     prep.add_argument("--face-boxes", help="Face-boxes JSON for framing/geometry (prep source coordinates).")
     prep.add_argument("--face-fps", type=float, default=None,
                       help="Sampling rate for optional OpenCV face detection (max 10).")
+    prep.add_argument("--cuts", help="Cuts JSON from `cuts plan`; only its keep segments are prepared.")
+    cuts = commands.add_parser("cuts", help="Plan silence cuts or retime a transcript to match them.")
+    cuts_commands = cuts.add_subparsers(dest="cuts_command", required=True)
+    cuts_plan = cuts_commands.add_parser("plan", help="Propose segments to keep, without changing the video.")
+    cuts_plan.add_argument("raw_video")
+    cuts_plan.add_argument("cuts_json")
+    cuts_plan.add_argument("--min-silence", type=float, default=cuts_mod.DEFAULT_MIN_SILENCE,
+                           help="Shortest silence to cut, in seconds (default %(default)s).")
+    cuts_plan.add_argument("--padding", type=float, default=cuts_mod.DEFAULT_PADDING,
+                           help="Silence kept next to speech, in seconds (default %(default)s).")
+    cuts_plan.add_argument("--noise-db", type=float, default=cuts_mod.DEFAULT_NOISE_DB,
+                           help="Silence threshold after loudness normalization (default %(default)s).")
+    cuts_retime = cuts_commands.add_parser("retime", help="Shift a timed transcript to the cut timeline.")
+    cuts_retime.add_argument("cuts_json")
+    cuts_retime.add_argument("transcript")
+    cuts_retime.add_argument("output")
+    for command in (cuts_plan, cuts_retime):
+        command.add_argument("--force", action="store_true", help="Overwrite an existing output file.")
+        command.add_argument("--compact", action="store_true", help="Print concise JSON.")
     faces = commands.add_parser("faces", help="Write faces.json from boxes or optional OpenCV detection.")
     faces.add_argument("work_dir")
     faces.add_argument("--face-boxes", help="Face-boxes JSON in normalized 1080x1920 sampled-image space.")
@@ -957,7 +1074,16 @@ def main(argv=None):
         cmd_sample(args.work_dir)
     elif args.command == "prep":
         cmd_prep(args.raw_video, args.work_dir, compact=args.compact, quiet=args.quiet,
-                 framing=args.framing, face_boxes=args.face_boxes, face_fps=args.face_fps)
+                 framing=args.framing, face_boxes=args.face_boxes, face_fps=args.face_fps,
+                 cuts=args.cuts)
+    elif args.command == "cuts":
+        if args.cuts_command == "plan":
+            cmd_cuts_plan(args.raw_video, args.cuts_json, min_silence=args.min_silence,
+                          padding=args.padding, noise_db=args.noise_db, force=args.force,
+                          compact=args.compact)
+        elif args.cuts_command == "retime":
+            cmd_cuts_retime(args.cuts_json, args.transcript, args.output, force=args.force,
+                            compact=args.compact)
     elif args.command == "faces":
         cmd_faces(args.work_dir, face_boxes=args.face_boxes, face_fps=args.face_fps,
                   compact=args.compact)

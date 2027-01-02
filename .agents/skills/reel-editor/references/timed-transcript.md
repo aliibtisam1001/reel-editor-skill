@@ -24,8 +24,9 @@ start - end   phrase
 ```
 
 Times are seconds from the start of the video file given to `prep`, where `0.0`
-is the first frame. `prep` does not trim the video, so the same times apply to
-the prepared footage. If the transcript was made from a longer or differently
+is the first frame. By default `prep` does not trim the video, so the same times
+apply to the prepared footage. With `prep --cuts`, first
+[retime the transcript](silence-cuts.md#retime). If the transcript was made from a longer or differently
 cut version, correct its times first.
 
 A gap between phrase timestamps means no words are annotated in that interval;

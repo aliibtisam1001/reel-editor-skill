@@ -314,6 +314,22 @@ nondeterministic/timer/network JS, timeline targets and bounds, host tracks,
 caption semantics, plan/compiled consistency, and (with `--transcript`) caption
 wording/timing against phrase or word-level speech timings.
 
+### Optional silence removal
+
+Ask the agent to remove long pauses, or run the steps yourself:
+
+```sh
+python "<skill_dir>/scripts/reel.py" cuts plan "<video>" "<cuts.json>"
+python "<skill_dir>/scripts/reel.py" cuts retime "<cuts.json>" "<transcript>" "<new_transcript>"
+python "<skill_dir>/scripts/reel.py" prep "<video>" "<work_dir>" --cuts "<cuts.json>" --compact
+```
+
+`cuts plan` proposes the segments to keep without changing the video, so they can
+be reviewed or edited first. `cuts retime` shifts an existing transcript to match;
+skip it if there is none. Without `--cuts`, `prep` keeps the whole video. This is
+in the current source, not the v1.0.5 ZIP. See the
+[silence-cuts guide](.agents/skills/reel-editor/references/silence-cuts.md).
+
 ### Optional face-aware framing and geometry checks
 
 Default preparation keeps the original center crop. Opt in with:
