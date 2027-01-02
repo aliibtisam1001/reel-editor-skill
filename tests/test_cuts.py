@@ -306,6 +306,50 @@ class MediaTests(TempCase):
         self.assertFalse(prep["has_audio"])
         self.assertAlmostEqual(prep["duration"], 2, delta=0.01)
 
+    def test_auto_framing_uses_only_faces_on_the_cut_timeline(self):
+        video = self.root / "wide.mp4"
+        subprocess.run([
+            "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=640x360:r=30:d=5",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", str(video),
+        ], check=True)
+        cuts_path = self.write("cuts.json", document((1, 2), (3, 4), duration=5))
+        face = {"x": 0.12, "y": 0.22, "w": 0.12, "h": 0.2}
+        center_crop = reel._center_crop_even(640, 360)
+        for name, source_times, expected_times in (
+            ("at-end", [4.0], []),
+            ("after-end", [4.5], []),
+            ("gap", [2.5, 3.5, 4.5], [1.0, 1.5]),
+            ("no-opencv", None, []),
+        ):
+            with self.subTest(name=name):
+                work = self.root / name
+                boxes = None if source_times is None else self.write(f"{name}.json", {
+                    "version": 1, "coordinate_space": "normalized",
+                    "samples": [{"time": time, "faces": [face]} for time in source_times],
+                })
+                with patch.object(reel.framing_mod, "cv2_available", return_value=False), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    reel.cmd_prep(video, work, quiet=True, cuts=cuts_path,
+                                  framing="auto", face_boxes=boxes)
+                prep = json.loads((work / "prep.json").read_text(encoding="utf-8"))
+                faces = json.loads((work / "faces.json").read_text(encoding="utf-8"))
+                self.assertEqual(faces["duration"], prep["duration"])
+                self.assertEqual(faces["duration"], 2.0)
+                self.assertEqual([sample["time"] for sample in faces["samples"]], expected_times)
+                self.assertEqual(faces["summary"]["has_faces"], bool(expected_times))
+                framing = prep["framing"]
+                self.assertEqual(framing["used_fallback"], not expected_times)
+                if expected_times:
+                    self.assertLess(framing["crop_window"]["x"], center_crop["x"])
+                else:
+                    self.assertEqual(framing["crop_window"], center_crop)
+                if source_times is None:
+                    self.assertTrue(any("OpenCV" in warning for warning in framing["warnings"]))
+                audit, _ = reel.audit_mod.audit_project(work)
+                self.assertTrue(audit["ok"], audit["findings"])
+                self.assertEqual(audit["duration"], 2.0)
+                self.assertEqual(audit["geometry"]["checked"], bool(expected_times))
+
     def test_cut_audio_temp_preserves_existing_work_files(self):
         video = self.clip()
         work = self.root / "work"

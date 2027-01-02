@@ -89,12 +89,13 @@ class CutList:
         """Retime face samples, which describe the subject until the next sample.
 
         The latest sample inside a removed range therefore moves to the cut
-        instead of being lost. Samples after the final kept range are dropped.
+        instead of being lost. Samples at or after the final kept range's end
+        are dropped.
         """
         final = self.frames[-1][1] / FPS
         out = []
         for entry in samples:
-            if out and entry["time"] >= final:
+            if entry["time"] >= final:
                 break
             item = dict(entry, time=self.map_time(entry["time"]))
             if out and abs(out[-1]["time"] - item["time"]) < 1e-6:

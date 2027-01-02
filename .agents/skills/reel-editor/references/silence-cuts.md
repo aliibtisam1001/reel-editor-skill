@@ -57,8 +57,13 @@ and writes the same format. Entries that fall entirely inside a removed range
 are left out and listed under `dropped`. Check that list: dropped words mean
 speech was cut. Extra fields in word-level JSON are not copied.
 
-Face boxes given to `prep` stay in the original video's times; `prep` retimes
-them. Boxes given to the separate `faces` command use the prepared video's times.
+Supply `prep --cuts --framing auto --face-boxes` with face boxes timed against
+the original video. `prep` retimes them before choosing the crop and writing
+`faces.json`. The latest sample in a removed gap carries forward to the cut until
+the next sample takes effect. Samples at or after the end of the final kept range
+are dropped. If no face boxes remain, auto framing falls back to a center crop.
+The geometry checks in `audit` and `verify` use the prepared video's timeline,
+as do boxes given to the separate `faces` command.
 
 `cuts plan` and `cuts retime` refuse to replace an existing file without
 `--force`, and never replace their own inputs.
