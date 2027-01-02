@@ -312,26 +312,44 @@ def probe_media(path):
     }
 
 
-def normalization_filter(source, prefix="", cut_list=None):
+def write_cut_audio(source, cut_list, wav_path):
+    """Write a 48 kHz stereo WAV that keeps the same frames as the video cuts.
+
+    PCM is sliced in process so a long keep list never has to fit on the
+    Windows command line, and so FFmpeg 8.0's no-op aselect cannot leave the
+    soundtrack uncut.
+    """
+    proc = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", source, "-vn", "-map", "0:a:0",
+         "-af", cuts_mod.ALIGN_AUDIO, "-ac", "2", "-ar", str(cuts_mod.SAMPLE_RATE),
+         "-f", "s16le", "-"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    if proc.returncode != 0:
+        detail = proc.stderr.decode("utf-8", "replace").strip() or "ffmpeg failed"
+        raise RuntimeError(f"Could not decode audio for cuts: {detail}")
+    frame_bytes = cuts_mod.SAMPLES_PER_FRAME * 2 * 2
+    pcm = b"".join(proc.stdout[first * frame_bytes:last * frame_bytes]
+                   for first, last in cut_list.frames)
+    if not pcm:
+        raise RuntimeError("Cutting removed all audio samples.")
+    with wave.open(wav_path, "wb") as writer:
+        writer.setnchannels(2)
+        writer.setsampwidth(2)
+        writer.setframerate(cuts_mod.SAMPLE_RATE)
+        writer.writeframes(pcm)
+
+
+def normalization_filter(source, prefix=""):
     # Match the renderer's stereo output before measuring loudness. Otherwise
     # duplicating a normalized mono channel into stereo changes integrated LUFS.
     # An optional prefix (such as cuts) is measured and returned with the filter.
-    # When cut_list is set, measure the trimmed soundtrack and return only the
-    # stereo/loudnorm suffix so the caller can attach it after the cut graph.
-    stereo = (prefix + "," if prefix and cut_list is None else "") + "aformat=channel_layouts=stereo"
+    stereo = (prefix + "," if prefix else "") + "aformat=channel_layouts=stereo"
     target = stereo + ",loudnorm=I=-14:TP=-1.5:LRA=11"
-    if cut_list is None:
-        measure = [
-            "ffmpeg", "-hide_banner", "-i", source, "-vn", "-map", "0:a:0",
-            "-af", target + ":print_format=json", "-f", "null", "-",
-        ]
-    else:
-        measure = [
-            "ffmpeg", "-hide_banner", "-i", source,
-            "-filter_complex", cut_list.audio_graph() + f";[acut]{target}:print_format=json[aout]",
-            "-map", "[aout]", "-f", "null", "-",
-        ]
-    measured = run_cmd(measure)
+    measured = run_cmd([
+        "ffmpeg", "-hide_banner", "-i", source, "-vn", "-map", "0:a:0",
+        "-af", target + ":print_format=json", "-f", "null", "-",
+    ])
     start = measured.stderr.rfind("{")
     if start < 0:
         raise RuntimeError("FFmpeg did not return a loudness analysis.")
@@ -573,36 +591,32 @@ def _prepare(raw_video, work_dir, compact, progress, framing="center", face_boxe
     else:
         vf_parts.extend(["scale=1080:1920:force_original_aspect_ratio=increase", "crop=1080:1920", "setsar=1", "format=yuv420p"])
 
-    encode_args = [
-        "-r", "30",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-g", "30",
-        "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+faststart",
-    ]
-    if cut_list and meta["has_audio"]:
-        # Keep picture and sound in one graph so both streams use the same frames.
-        ffmpeg_cmd = [
-            "ffmpeg", "-y", "-i", raw_abs,
-            "-filter_complex",
-            f"[0:v]{','.join(vf_parts)}[v];{cut_list.audio_graph()};"
-            f"[acut]{normalization_filter(raw_abs, cut_list=cut_list)}[a]",
-            "-map", "[v]", "-map", "[a]",
-            *encode_args,
-            "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "192k",
-            source_mp4,
-        ]
-    else:
-        ffmpeg_cmd = [
-            "ffmpeg", "-y", "-i", raw_abs,
-            "-map", "0:v:0", "-map", "0:a:0?",
+    cut_wav = None
+    try:
+        ffmpeg_cmd = ["ffmpeg", "-y", "-i", raw_abs]
+        audio_source = raw_abs
+        if cut_list and meta["has_audio"]:
+            cut_wav = os.path.join(work_abs, "cut_audio_tmp.wav")
+            write_cut_audio(raw_abs, cut_list, cut_wav)
+            audio_source = cut_wav
+            ffmpeg_cmd.extend(["-i", cut_wav, "-map", "0:v:0", "-map", "1:a:0"])
+        else:
+            ffmpeg_cmd.extend(["-map", "0:v:0", "-map", "0:a:0?"])
+        ffmpeg_cmd.extend([
             "-vf", ",".join(vf_parts),
-            *encode_args,
-        ]
+            "-r", "30",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-g", "30",
+            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+faststart",
+        ])
         if meta["has_audio"]:
-            ffmpeg_cmd.extend(["-af", normalization_filter(raw_abs), "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "192k"])
+            ffmpeg_cmd.extend(["-af", normalization_filter(audio_source), "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "192k"])
         else:
             ffmpeg_cmd.append("-an")
         ffmpeg_cmd.append(source_mp4)
-    run_cmd(ffmpeg_cmd)
+        run_cmd(ffmpeg_cmd)
+    finally:
+        if cut_wav and os.path.isfile(cut_wav):
+            os.remove(cut_wav)
 
     norm_meta = probe_media(source_mp4)
     duration = norm_meta["duration"]

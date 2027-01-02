@@ -250,13 +250,18 @@ class MediaTests(TempCase):
         keep = [(i * 0.08, i * 0.08 + 0.04) for i in range(cuts.MAX_SEGMENTS)]
         cut_list = cuts.validate_cuts(document(*keep, duration=40))
         self.assertEqual(len(cut_list.frames), cuts.MAX_SEGMENTS)
+        source = self.root / "many-src.mp4"
+        cut_wav = self.root / "many.wav"
         output = self.root / "many.mp4"
-        result = subprocess.run(
+        subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=s=16x16:r=30:d=40",
-             "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=40",
-             "-filter_complex",
-             f"[0:v]{cut_list.video_filter()}[v];{cut_list.audio_graph('1:a', 'a')}",
-             "-map", "[v]", "-map", "[a]", str(output)], capture_output=True, text=True)
+             "-f", "lavfi", "-i", "sine=f=440:r=48000:d=40", "-c:v", "libx264", "-c:a", "aac",
+             str(source)], check=True)
+        reel.write_cut_audio(str(source), cut_list, str(cut_wav))
+        result = subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-i", str(source), "-i", str(cut_wav),
+             "-vf", cut_list.video_filter(), "-map", "0:v:0", "-map", "1:a:0", str(output)],
+            capture_output=True, text=True)
         self.assertEqual((result.returncode, result.stderr), (0, ""))
         probe = json.loads(subprocess.run(
             ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,duration",
