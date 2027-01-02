@@ -1,10 +1,12 @@
 """Declarative edit-plan validation, plan init, and shared layout estimates."""
 
+from decimal import Decimal, ROUND_HALF_UP
 import json
 import math
 import os
 from pathlib import Path
 import re
+import tempfile
 
 import framing
 import transcript as transcript_mod
@@ -677,6 +679,111 @@ def _read_json(path, label):
         return json.loads(path.read_text(encoding="utf-8"))
     except ValueError as exc:
         raise ValueError(f"{label} is not valid JSON: {path}: {exc}") from exc
+
+
+def _export_time(value, where):
+    # Integers are finite even when too large to convert to a float.
+    if (not isinstance(value, (int, float)) or isinstance(value, bool)
+            or (isinstance(value, float) and not math.isfinite(value)) or value < 0):
+        raise ValueError(f"{where} must be a finite non-negative number of seconds.")
+    return value
+
+
+def _srt_millis(seconds, where):
+    if seconds >= 360000:
+        raise ValueError(f"{where} exceeds the SRT two-digit hour range.")
+    millis = int((Decimal(str(seconds)) * 1000).to_integral_value(rounding=ROUND_HALF_UP))
+    if millis >= 360000000:
+        raise ValueError(f"{where} rounds beyond the SRT two-digit hour range.")
+    return millis
+
+
+def _srt_timestamp(millis):
+    seconds, millis = divmod(millis, 1000)
+    minutes, seconds = divmod(seconds, 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d},{millis:03d}"
+
+
+def _srt_cues(plan):
+    """Validate only the duration and caption data needed by the sidecar."""
+    if not isinstance(plan, dict):
+        raise ValueError("edit-plan.json must contain an object.")
+    duration = _export_time(plan.get("duration"), "Plan duration")
+    if duration <= 0:
+        raise ValueError("Plan duration must be positive.")
+    captions = plan.get("captions")
+    if not isinstance(captions, list) or not captions:
+        raise ValueError("Plan captions must be a non-empty list of beats.")
+    cues = []
+    previous_end = 0
+    for index, caption in enumerate(captions):
+        where = f"captions[{index}]"
+        if not isinstance(caption, dict):
+            raise ValueError(f"{where} must be an object.")
+        text = caption.get("text")
+        if (not isinstance(text, str) or not text or text != text.strip()
+                or text.splitlines() != [text] or any(ord(ch) < 32 for ch in text)
+                or transcript_mod.SRT_RANGE_RE.fullmatch(text)):
+            raise ValueError(f"{where}.text must be a non-empty plain-text line without control characters.")
+        try:
+            text.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError(f"{where}.text must be valid UTF-8 text.") from exc
+        start = _export_time(caption.get("start"), f"{where}.start")
+        end = _export_time(caption.get("end"), f"{where}.end")
+        if end <= start:
+            raise ValueError(f"{where}.end must be after its start.")
+        if end > duration:
+            raise ValueError(f"{where} ends beyond the plan duration ({duration}s).")
+        if start < previous_end:
+            raise ValueError(f"{where} overlaps or precedes the previous caption beat.")
+        start_ms = _srt_millis(start, f"{where}.start")
+        end_ms = _srt_millis(end, f"{where}.end")
+        if end_ms <= start_ms:
+            raise ValueError(f"{where} collapses after millisecond rounding.")
+        cues.append(f"{index + 1}\n{_srt_timestamp(start_ms)} --> {_srt_timestamp(end_ms)}\n{text}\n\n")
+        previous_end = end
+    return cues
+
+
+def plan_export_srt(work_dir, output, force=False):
+    plan_path = Path(work_dir).expanduser().resolve() / PLAN_FILE
+    output = Path(output).expanduser().absolute()
+    if output.suffix.lower() != ".srt":
+        raise ValueError("Output path must end in .srt.")
+    if output.is_symlink():
+        raise ValueError(f"Refusing to write a symbolic link: {output}.")
+    if output.exists() and not force:
+        raise FileExistsError(f"Refusing to overwrite existing subtitle: {output} (use --force).")
+    if output.exists() and plan_path.exists() and output.samefile(plan_path):
+        raise ValueError(f"Output must not be the input {PLAN_FILE}: {output}.")
+    plan = _read_json(plan_path, PLAN_FILE)
+    try:
+        cues = _srt_cues(plan)
+    except ValueError as exc:
+        raise ValueError(f"{PLAN_FILE}: {exc}") from exc
+    # Encode the entire result before creating a staged file, so invalid Unicode
+    # and cue validation cannot affect an existing destination.
+    data = "".join(cues).encode("utf-8")
+    stage = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=output.parent, prefix=".reel-srt-", delete=False) as writer:
+            stage = Path(writer.name)
+            writer.write(data)
+        if force:
+            os.replace(stage, output)
+        else:
+            # Unlike a check followed by replace, link atomically refuses a
+            # destination created by another writer while staging the data.
+            try:
+                os.link(stage, output)
+            except FileExistsError as exc:
+                raise FileExistsError(f"Refusing to overwrite existing subtitle: {output} (use --force).") from exc
+    finally:
+        if stage is not None:
+            stage.unlink(missing_ok=True)
+    return {"output_path": str(output), "cue_count": len(cues)}
 
 
 def plan_init(work_dir, transcript_path=None, force=False):
