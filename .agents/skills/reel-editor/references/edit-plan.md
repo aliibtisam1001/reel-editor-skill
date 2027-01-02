@@ -29,6 +29,29 @@ remain fully supported, and `audit` also checks them.
 
 `--compact` prints concise JSON while keeping complete reports on disk.
 
+## Export a subtitle sidecar
+
+Export the caption beats in an existing `edit-plan.json` without preparing or
+rendering media. The portable Python command needs no Node, FFmpeg, browser,
+network access, or additional packages.
+
+```text
+python "<skill>/scripts/reel.py" plan export-srt work captions.srt --compact
+```
+
+The UTF-8 SRT has one numbered cue per caption beat, using its global start,
+end, and text exactly as authored (no generated accent or HTML styling). Times
+round to the nearest millisecond, with half milliseconds rounding up (at most
+0.5 ms of difference). The command refuses malformed or empty captions,
+overlaps, times outside the plan duration, collapsed intervals after rounding,
+and times that cannot fit the SRT reader's two-digit hour field. It prints JSON
+with `output_path` and `cue_count`, never changes the input plan, and requires
+an explicit `.srt` file in an existing directory. Existing output is protected
+unless you pass `--force`; staged writes keep the previous file intact if
+validation or writing fails. No-force publication uses a same-directory hard
+link to prevent overwriting a file that appears during staging; if the file
+system does not support hard links it fails without writing the destination.
+
 ## Try a 12-second edit
 
 The [example plan](../resources/examples/minimal-edit-plan.json) zooms in on

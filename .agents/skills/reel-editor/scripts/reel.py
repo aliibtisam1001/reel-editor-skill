@@ -704,6 +704,12 @@ def cmd_plan_init(work_dir, transcript=None, force=False, compact=False):
     return info
 
 
+def cmd_plan_export_srt(work_dir, output, force=False, compact=False):
+    info = plan_model.plan_export_srt(work_dir, output, force=force)
+    print(json.dumps(info, separators=(",", ":")) if compact else json.dumps(info, indent=2))
+    return info
+
+
 def cmd_compile(work_dir, force=False, compact=False):
     report, report_path = compiler_mod.compile_project(work_dir, force=force)
     if compact:
@@ -899,13 +905,18 @@ def main(argv=None):
     faces.add_argument("--face-boxes", help="Face-boxes JSON in normalized 1080x1920 sampled-image space.")
     faces.add_argument("--face-fps", type=float, default=1.0, help="Sampling rate for optional OpenCV detection (max 10).")
     faces.add_argument("--compact", action="store_true", help="Print concise JSON.")
-    plan = commands.add_parser("plan", help="Edit-plan workflow: init a skeleton from prep.json.")
+    plan = commands.add_parser("plan", help="Initialize or export an edit plan.")
     plan_commands = plan.add_subparsers(dest="plan_command", required=True)
     plan_init = plan_commands.add_parser("init", help="Create edit-plan.json from prep.json.")
     plan_init.add_argument("work_dir")
     plan_init.add_argument("--transcript", help="Optional timed transcript (.txt, plain .srt or word-level .json).")
     plan_init.add_argument("--force", action="store_true", help="Overwrite an existing edit-plan.json.")
     plan_init.add_argument("--compact", action="store_true", help="Print concise JSON.")
+    export_srt = plan_commands.add_parser("export-srt", help="Export edit-plan captions as plain-text SRT.")
+    export_srt.add_argument("work_dir")
+    export_srt.add_argument("output_srt")
+    export_srt.add_argument("--force", action="store_true", help="Overwrite an existing subtitle file.")
+    export_srt.add_argument("--compact", action="store_true", help="Print concise JSON.")
     compile_cmd = commands.add_parser("compile", help="Compile edit-plan.json into HyperFrames HTML.")
     compile_cmd.add_argument("work_dir")
     compile_cmd.add_argument("--force", action="store_true", help="Replace generated files even if edited.")
@@ -954,6 +965,8 @@ def main(argv=None):
         if args.plan_command == "init":
             cmd_plan_init(args.work_dir, transcript=args.transcript, force=args.force,
                           compact=args.compact)
+        elif args.plan_command == "export-srt":
+            cmd_plan_export_srt(args.work_dir, args.output_srt, force=args.force, compact=args.compact)
     elif args.command == "compile":
         cmd_compile(args.work_dir, force=args.force, compact=args.compact)
     elif args.command == "audit":
