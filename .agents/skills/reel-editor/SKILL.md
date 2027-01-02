@@ -10,7 +10,8 @@ Target: 1080x1920, 30 fps, speech near -14 LUFS. Read the
 [composition patterns](references/hyperframes-patterns.md) before authoring.
 For opt-in plan/compiler work read [declarative edit plans](references/edit-plan.md);
 for optional face framing and geometry read
-[face-aware framing](references/face-framing.md).
+[face-aware framing](references/face-framing.md). To shorten long pauses read
+[silence cuts](references/silence-cuts.md).
 
 ## Default: add motion based on the speech
 
@@ -95,6 +96,11 @@ host's normal permission flow for processes, downloads, and media access.
    `safe_zoom_max`, and warnings. Without OpenCV or boxes, `--framing auto`
    falls back to the center crop with an explicit warning. Follow the
    [face-aware framing guide](references/face-framing.md) for the JSON formats.
+
+   If the user wants pauses or dead air removed, run `reel.py cuts plan` BEFORE
+   `prep`, review the proposed `keep` segments, and pass the file with `--cuts`.
+   Retime any supplied transcript with `reel.py cuts retime`. Follow the
+   [silence-cuts guide](references/silence-cuts.md). Do not cut without being asked.
 
 2. Inspect the full frame grid and listen to the speech with the host's media
    tools. Measure the head/mic bounds including punch-ins. The silence/energy

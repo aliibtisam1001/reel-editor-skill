@@ -33,7 +33,8 @@ subject and keeps the heuristic protected box inside the vertical crop, using
 extra headroom above when portrait slack exists. `--framing center` never moves
 the crop, even when boxes are given. If `--framing auto` has neither boxes nor
 OpenCV, `prep` falls back to the center crop with an explicit warning and
-records `framing.used_fallback: true`.
+records `framing.used_fallback: true`. With `--cuts`, sample times still refer to
+the raw input; `prep` moves them to the [cut timeline](silence-cuts.md).
 
 `reel.py faces <work_dir> --face-boxes boxes.json` writes/updates
 `<work_dir>/faces.json` separately from `prep`. For this command, boxes are in
